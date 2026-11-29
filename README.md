@@ -11,17 +11,19 @@ bun install   # or npm install
 bun run dev   # then open the printed URL
 ```
 
-Press **Enter** to start. Race 3 laps against 3 AI opponents.
+Press **Enter** to start. Race 3 laps against 3 AI opponents, seen from behind your kart (Mode 7-style perspective, minimap in the corner).
 
 ## Controls
 
 | Action | Keys |
 | --- | --- |
-| Steer | ← / → (or A / D) |
+| Steer | ← / → (or A / D), or **mouse** |
 | Gas | ↑ (or W) |
 | Brake / reverse | ↓ (or S) |
 | Drift / mini-turbo | Shift or Space |
 | Start / restart | Enter |
+
+**Mouse steering:** click the canvas to lock the pointer, then hold the mouse off-center to steer (further from center = harder turn). ESC releases the pointer; keyboard steering stays active either way.
 
 Hold **drift** while turning to charge a mini-turbo (sparks turn from yellow to orange); release for a speed boost. Grass is slow. Walls bounce.
 
@@ -31,10 +33,10 @@ Add `?auto=1` to the URL for attract mode (all karts AI-driven).
 
 - `src/track.ts` — closed Catmull-Rom circuit, resampled to uniform arc length; normals, curvature, walls, start grid
 - `src/kart.ts` — driving physics: accel, speed-dependent steering, drift state machine with mini-turbo, off-road, wall collisions
-- `src/ai.ts` — waypoint followers that brake for corners, drift through them, and un-stick themselves
+- `src/ai.ts` — rivals with handicaps and imperfect driving: wandering racing lines, steering wobble, corner braking; a full-gas player is clearly faster
 - `src/race.ts` — race orchestration: countdown, lap counting via continuous arc-length progress, live ranking, results
-- `src/render.ts` — everything drawn procedurally: rumble strips, checker start line, karts, particles, HUD, minimap
-- `src/main.ts` / `src/input.ts` — fixed-timestep loop (120 Hz sim) and keyboard input
+- `src/render.ts` — everything drawn procedurally: behind-the-kart perspective camera with fog, rumble strips, billboard karts, particles, HUD, minimap
+- `src/main.ts` / `src/input.ts` — fixed-timestep loop (120 Hz sim), keyboard input, pointer-lock mouse steering
 
 Logic modules are DOM-free and covered by `node --test` (`bun run test`), including a full headless AI race that asserts everyone finishes and stays on track. `bun run typecheck` type-checks; `bun run build` outputs `dist/`.
 

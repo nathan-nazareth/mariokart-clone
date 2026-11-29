@@ -7,9 +7,9 @@ import { NO_CONTROLS, type Controls, type Kart, type KartDef } from "./types.ts"
 
 const ROSTER: KartDef[] = [
   { name: "You", color: "#e5382c", isPlayer: true, speedScale: 1 },
-  { name: "Viper", color: "#2fa84f", isPlayer: false, speedScale: 0.985 },
-  { name: "Mango", color: "#f2b632", isPlayer: false, speedScale: 0.97 },
-  { name: "Cobalt", color: "#3aa8e0", isPlayer: false, speedScale: 0.955 },
+  { name: "Viper", color: "#2fa84f", isPlayer: false, speedScale: 0.84 },
+  { name: "Mango", color: "#f2b632", isPlayer: false, speedScale: 0.825 },
+  { name: "Cobalt", color: "#3aa8e0", isPlayer: false, speedScale: 0.81 },
 ];
 
 const FIXED = 1 / 120;
@@ -18,7 +18,7 @@ const canvas = document.querySelector<HTMLCanvasElement>("#game")!;
 const ctx = canvas.getContext("2d")!;
 
 const track = buildTrack();
-const input = initInput();
+const input = initInput(canvas, () => mode === "race" && !auto);
 const auto = new URLSearchParams(location.search).has("auto");
 let mode: "title" | "race" = auto ? "race" : "title";
 let race: Race = createRace(track, ROSTER);
@@ -68,6 +68,15 @@ function frame(now: number): void {
   const h = innerHeight;
   if (mode === "title") drawTitle(ctx, w, h, race);
   else drawFrame(ctx, w, h, race, rs, dt);
+
+  if (mode === "race" && !auto && !input.pointerLocked() && race.phase !== "results") {
+    const pulse = 0.55 + 0.45 * Math.sin(now / 400);
+    ctx.font = "700 20px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillStyle = `rgba(255,255,255,${pulse})`;
+    ctx.fillText("CLICK TO STEER WITH MOUSE  \u00b7  ESC RELEASES", w / 2, h - 18);
+  }
 
   requestAnimationFrame(frame);
 }

@@ -67,6 +67,7 @@ function analyze(path) {
   const near = (px, target, tol) => Math.abs(px[0] - target[0]) <= tol && Math.abs(px[1] - target[1]) <= tol && Math.abs(px[2] - target[2]) <= tol;
   const count = {
     grass: 0, // #3f8f4b
+    sky: 0, // first-person view gradient mid-tone
     road: 0, // #4a4e55
     curb: 0, // #d94436
     yellow: 0, // #ffd23e / #e8c93e
@@ -81,6 +82,7 @@ function analyze(path) {
       const px = at(x, y);
       count.distinct.add((px[0] >> 3) + "," + (px[1] >> 3) + "," + (px[2] >> 3));
       if (near(px, [63, 143, 75], 14)) count.grass++;
+      if (near(px, [150, 200, 230], 30)) count.sky++;
       if (near(px, [74, 78, 85], 12)) count.road++;
       if (near(px, [217, 68, 54], 14)) count.curb++;
       if (near(px, [255, 210, 62], 24) || near(px, [232, 201, 62], 24)) count.yellow++;
@@ -101,7 +103,7 @@ for (const s of [t, r]) {
   console.log(`${s.path}: ${s.width}x${s.height}`);
   console.log(`  distinct colors: ${s.distinct}`);
   console.log(
-    `  grass ${s.grass} road ${s.road} curb ${s.curb} yellow ${s.yellow} white ${s.white} playerRed ${s.playerRed} dimGreen ${s.dimGreen} dimRoad ${s.dimRoad} (of ${s.sampled})`,
+    `  grass ${s.grass} road ${s.road} curb ${s.curb} yellow ${s.yellow} white ${s.white} playerRed ${s.playerRed} dimGreen ${s.dimGreen} dimRoad ${s.dimRoad} sky ${s.sky} (of ${s.sampled})`,
   );
 }
 
@@ -110,6 +112,8 @@ if (t.distinct < 30) problems.push("title shot nearly blank");
 if (t.dimGreen < 5000 || t.dimRoad < 500) problems.push("title shot missing track");
 if (t.yellow < 50) problems.push("title shot missing title text");
 if (r.grass < 5000 || r.road < 1000) problems.push("race shot missing track");
+if (r.sky < 500) problems.push("race shot missing sky (not first-person view?)");
+if (r.playerRed < 80) problems.push("race shot missing player kart");
 if (r.white < 100) problems.push("race shot missing HUD");
 if (r.distinct < 30) problems.push("race shot nearly blank");
 if (problems.length) {

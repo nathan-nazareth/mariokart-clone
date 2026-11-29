@@ -11,16 +11,18 @@ const DT = 1 / 120;
 
 const ROSTER: KartDef[] = [
   { name: "You", color: "#e5382c", isPlayer: true, speedScale: 1 },
-  { name: "Viper", color: "#2fa84f", isPlayer: false, speedScale: 0.985 },
-  { name: "Mango", color: "#f2b632", isPlayer: false, speedScale: 0.97 },
-  { name: "Cobalt", color: "#3aa8e0", isPlayer: false, speedScale: 0.955 },
+  { name: "Viper", color: "#2fa84f", isPlayer: false, speedScale: 0.84 },
+  { name: "Mango", color: "#f2b632", isPlayer: false, speedScale: 0.825 },
+  { name: "Cobalt", color: "#3aa8e0", isPlayer: false, speedScale: 0.81 },
 ];
 
-test("full AI race: everyone finishes, nobody escapes the track", () => {
+test("full AI race: perfect player wins before the field, nobody escapes the track", () => {
   const race = createRace(tr, ROSTER);
   let checks = 0;
+  let playerFinishTime: number | null = null;
   const step = () => {
     stepRace(race, (k) => aiControls(k, race.track, DT), DT);
+    if (race.karts[0]!.finished && playerFinishTime === null) playerFinishTime = race.time;
     if (++checks % 600 === 0) {
       for (const k of race.karts) {
         const near = nearest(tr, k.pos.x, k.pos.y, k.sIdx);
@@ -31,17 +33,43 @@ test("full AI race: everyone finishes, nobody escapes the track", () => {
   const limit = 150 / DT;
   for (let i = 0; i < limit; i++) {
     step();
-    if (race.karts.every((k) => k.finished)) break;
+    if (race.phase === "results") break;
   }
-  for (const k of race.karts) {
-    assert.ok(k.finished, `${k.name} did not finish in 150s (progress ${(k.progress / tr.length).toFixed(2)} laps)`);
-    assert.ok(k.finishTime !== null && k.finishTime < 150, `${k.name} finish time ${k.finishTime}`);
+  const player = race.karts[0]!;
+  assert.ok(player.finished, "player did not finish in 150s");
+  assert.ok(playerFinishTime !== null && playerFinishTime < 100, `player finish time ${playerFinishTime}`);
+  // no rival may beat a perfect-pace player
+  for (const k of race.karts.slice(1)) {
+    if (k.finished) assert.ok(k.finishTime! >= player.finishTime!, `${k.name} beat the perfect player`);
+    else assert.ok(k.progress < player.progress, `${k.name} is ahead of the perfect player`);
   }
   assert.equal(race.results.length, 4);
   assert.equal(new Set(race.results).size, 4, "results must be unique");
-  const times = race.results.map((id) => race.karts[id]!.finishTime!);
+  assert.equal(race.results[0]!, player.id, "perfect player must win");
+  const times = race.karts.filter((k) => k.finished).map((k) => k.finishTime!);
   for (let i = 1; i < times.length; i++) assert.ok(times[i]! >= times[i - 1]!, "results must be in finish-time order");
-  console.log(`race done in ${race.time.toFixed(1)}s across ${LAPS} laps`);
+  console.log(
+    `player won in ${player.finishTime!.toFixed(1)}s; rivals at race end: ${race.karts
+      .slice(1)
+      .map((k) => `${k.name}=${(k.progress / tr.length).toFixed(2)}laps`)
+      .join(", ")}`,
+  );
+});
+
+// A full-gas player (340 px/s + drift boosts) must clearly beat the AI field:
+// at the finish line, no rival should be inside the last lap's final stretch.
+test("AI pace leaves the perfect player well ahead", () => {
+  const race = createRace(tr, ROSTER);
+  const limit = 150 / DT;
+  for (let i = 0; i < limit; i++) {
+    stepRace(race, (k) => aiControls(k, race.track, DT), DT);
+    if (race.karts[0]!.finished) break;
+  }
+  const laps = race.karts.slice(1).map((k) => k.progress / tr.length);
+  const best = Math.max(...laps);
+  assert.ok(best < 2.85, `AI field too close: best rival at ${best.toFixed(2)} laps when player finished`);
+  const worst = Math.min(...laps);
+  console.log(`rival spread at player finish: ${worst.toFixed(2)}-${best.toFixed(2)} laps`);
 });
 
 test("lap counter reaches the last lap and places stay valid", () => {

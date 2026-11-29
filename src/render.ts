@@ -1,24 +1,35 @@
 import { TUNE } from "./kart.ts";
 import { lapOf, LAPS, type Race } from "./race.ts";
-import type { Track } from "./track.ts";
+import { SAMPLE_STEP, type Track } from "./track.ts";
 import type { Kart } from "./types.ts";
 
 export type Particle = { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string };
 
 export type RenderState = {
   particles: Particle[];
-  cam: { x: number; y: number };
+  cam: { x: number; y: number; yaw: number };
 };
 
+const CAM = { back: 95, height: 58, fovX: 1.5, horizonFrac: 0.44, lerpPos: 9, lerpYaw: 6 } as const;
+const VIEW_AHEAD = 240; // track samples drawn forward (~1440px)
+const VIEW_BACK = 22; // samples behind the camera
+
+function wrapAngle(a: number): number {
+  while (a > Math.PI) a -= 2 * Math.PI;
+  while (a < -Math.PI) a += 2 * Math.PI;
+  return a;
+}
+
 export function createRenderState(): RenderState {
-  return { particles: [], cam: { x: 0, y: 0 } };
+  return { particles: [], cam: { x: 0, y: 0, yaw: 0 } };
 }
 
 export function resetRender(rs: RenderState, race: Race): void {
   rs.particles.length = 0;
-  const p = race.karts[0]!.pos;
-  rs.cam.x = p.x;
-  rs.cam.y = p.y;
+  const p = race.karts[0]!;
+  rs.cam.x = p.pos.x - Math.cos(p.angle) * CAM.back;
+  rs.cam.y = p.pos.y - Math.sin(p.angle) * CAM.back;
+  rs.cam.yaw = p.angle;
 }
 
 function grassPattern(ctx: CanvasRenderingContext2D): CanvasPattern {
@@ -70,71 +81,22 @@ function cacheFor(ctx: CanvasRenderingContext2D, race: Race): TrackCache {
   return cache;
 }
 
-function drawRoad(ctx: CanvasRenderingContext2D, race: Race, cache: TrackCache, withKarts: boolean): void {
-  const tr = race.track;
-  ctx.lineJoin = "round";
-  ctx.lineCap = "round";
-  // red/white rumble strips
-  ctx.lineWidth = tr.roadHalf * 2 + 18;
-  ctx.strokeStyle = "#d94436";
-  ctx.setLineDash([40, 40]);
-  ctx.stroke(cache.road);
-  ctx.strokeStyle = "#ece7da";
-  ctx.lineDashOffset = 40;
-  ctx.stroke(cache.road);
-  ctx.setLineDash([]);
-  ctx.lineDashOffset = 0;
-  // asphalt
-  ctx.lineWidth = tr.roadHalf * 2;
-  ctx.strokeStyle = "#4a4e55";
-  ctx.stroke(cache.road);
-  // center line
-  ctx.lineWidth = 4;
-  ctx.strokeStyle = "#e8c93e";
-  ctx.setLineDash([26, 56]);
-  ctx.stroke(cache.road);
-  ctx.setLineDash([]);
-
-  // start/finish checkerboard
-  const s0 = tr.samples[0]!;
-  ctx.save();
-  ctx.translate(s0.x, s0.y);
-  ctx.rotate(Math.atan2(s0.ty, s0.tx));
-  for (let b = 0; b < 2; b++) {
-    for (let a = -tr.roadHalf + 7, i = 0; a < tr.roadHalf - 7; a += 11, i++) {
-      ctx.fillStyle = (i + b) % 2 === 0 ? "#f2efe6" : "#1c1c1c";
-      ctx.fillRect(b * 11, a, 11, 11);
-    }
-  }
-  ctx.restore();
-
-  if (withKarts) for (const k of race.karts) drawKart(ctx, k);
-}
-
-function drawKart(ctx: CanvasRenderingContext2D, k: Kart): void {
-  ctx.save();
-  ctx.translate(k.pos.x, k.pos.y);
-  // shadow
-  ctx.fillStyle = "rgba(0,0,0,0.28)";
-  ctx.beginPath();
-  ctx.ellipse(3, 4, 19, 13, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.rotate(k.angle);
+// Kart body art, authored at 36px length pointing +x, drawn centered at origin.
+function kartShape(ctx: CanvasRenderingContext2D, size: number, color: string): void {
+  const s = size / 36;
+  ctx.scale(s, s);
   ctx.fillStyle = "#20242a";
   ctx.fillRect(9, -17, 9, 7);
   ctx.fillRect(9, 10, 9, 7);
   ctx.fillRect(-16, -17, 10, 7);
   ctx.fillRect(-16, 10, 10, 7);
-
-  ctx.fillStyle = k.color;
+  ctx.fillStyle = color;
   ctx.strokeStyle = "rgba(0,0,0,0.45)";
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.roundRect(-18, -11, 36, 22, 6);
   ctx.fill();
   ctx.stroke();
-
   ctx.fillStyle = "#181b20";
   ctx.beginPath();
   ctx.arc(-2, 0, 7, 0, Math.PI * 2);
@@ -143,10 +105,19 @@ function drawKart(ctx: CanvasRenderingContext2D, k: Kart): void {
   ctx.beginPath();
   ctx.arc(-2, 0, 4.5, 0, Math.PI * 2);
   ctx.fill();
+}
 
+function drawKartTopDown(ctx: CanvasRenderingContext2D, k: Kart): void {
+  ctx.save();
+  ctx.translate(k.pos.x, k.pos.y);
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(3, 4, 19, 13, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.rotate(k.angle);
+  kartShape(ctx, 36, k.color);
   if (k.driftTime >= TUNE.minBoostCharge) {
-    const hot = k.driftTime > 1.6;
-    ctx.fillStyle = hot ? "#ff9d2e" : "#ffd23e";
+    ctx.fillStyle = k.driftTime > 1.6 ? "#ff9d2e" : "#ffd23e";
     const side = Math.sin(performance.now() / 40) > 0 ? 1 : -1;
     ctx.beginPath();
     ctx.arc(-18, side * 12, 3.5, 0, Math.PI * 2);
@@ -158,33 +129,6 @@ function drawKart(ctx: CanvasRenderingContext2D, k: Kart): void {
 function spawn(rs: RenderState, x: number, y: number, color: string, life: number, size: number, spread: number): void {
   if (rs.particles.length > 350) rs.particles.shift();
   rs.particles.push({ x, y, vx: (Math.random() - 0.5) * spread, vy: (Math.random() - 0.5) * spread, age: 0, life, size, color });
-}
-
-function updateAndDrawParticles(ctx: CanvasRenderingContext2D, race: Race, rs: RenderState, dt: number): void {
-  for (const k of race.karts) {
-    const rearX = k.pos.x - Math.cos(k.angle) * 20;
-    const rearY = k.pos.y - Math.sin(k.angle) * 20;
-    if (k.driftDir !== 0 && Math.abs(k.speed) > 120) spawn(rs, rearX, rearY, "rgba(200,200,205,0.8)", 0.5, 6, 60);
-    if (k.boostTime > 0) spawn(rs, rearX, rearY, Math.random() < 0.5 ? "#ff9d2e" : "#ffd23e", 0.25, 7, 30);
-    if (k.offRoad && Math.abs(k.speed) > 140) spawn(rs, rearX, rearY, "rgba(150,110,70,0.7)", 0.45, 6, 50);
-  }
-  for (let i = rs.particles.length - 1; i >= 0; i--) {
-    const p = rs.particles[i]!;
-    p.age += dt;
-    if (p.age >= p.life) {
-      rs.particles.splice(i, 1);
-      continue;
-    }
-    p.x += p.vx * dt;
-    p.y += p.vy * dt;
-    const t = 1 - p.age / p.life;
-    ctx.globalAlpha = t;
-    ctx.fillStyle = p.color;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, p.size * (0.5 + 0.5 * t), 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.globalAlpha = 1;
 }
 
 function ordinal(n: number): string {
@@ -202,33 +146,187 @@ function formatTime(t: number): string {
   return `${m}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
+type Projected = { x: number; y: number; depth: number; lateral: number };
+
 export function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, race: Race, rs: RenderState, dt: number): void {
   const tr = race.track;
   const cache = cacheFor(ctx, race);
-  const zoom = Math.min(w / 1280, h / 720);
-
   const player = race.karts[0]!;
-  const lookX = player.pos.x + Math.cos(player.angle) * 110;
-  const lookY = player.pos.y + Math.sin(player.angle) * 110;
-  const lerp = 1 - Math.exp(-5 * dt);
-  rs.cam.x += (lookX - rs.cam.x) * lerp;
-  rs.cam.y += (lookY - rs.cam.y) * lerp;
-  const halfW = w / 2 / zoom;
-  const halfH = h / 2 / zoom;
-  const camX = Math.min(Math.max(rs.cam.x, tr.bounds.minX + halfW), tr.bounds.maxX - halfW);
-  const camY = Math.min(Math.max(rs.cam.y, tr.bounds.minY + halfH), tr.bounds.maxY - halfH);
 
-  ctx.fillStyle = "#2c6e38";
-  ctx.fillRect(0, 0, w, h);
+  // camera trails the kart, chasing its movement direction (shows the drift pose)
+  const slide = player.driftDir !== 0 ? player.driftDir * TUNE.slipAngle * 0.8 : 0;
+  const targetYaw = player.angle - slide;
+  const cam = rs.cam;
+  cam.yaw += wrapAngle(targetYaw - cam.yaw) * (1 - Math.exp(-CAM.lerpYaw * dt));
+  const tx = player.pos.x - Math.cos(cam.yaw) * CAM.back;
+  const ty = player.pos.y - Math.sin(cam.yaw) * CAM.back;
+  const lerp = 1 - Math.exp(-CAM.lerpPos * dt);
+  cam.x += (tx - cam.x) * lerp;
+  cam.y += (ty - cam.y) * lerp;
+
+  const focal = w / 2 / Math.tan(CAM.fovX / 2);
+  const horizonY = h * CAM.horizonFrac;
+  const cos = Math.cos(cam.yaw);
+  const sin = Math.sin(cam.yaw);
+  const project = (px: number, py: number): Projected | null => {
+    const rx = px - cam.x;
+    const ry = py - cam.y;
+    const depth = rx * cos + ry * sin;
+    if (depth < 12) return null;
+    const lateral = rx * -sin + ry * cos;
+    return { x: w / 2 + (lateral * focal) / depth, y: horizonY + (CAM.height * focal) / depth, depth, lateral };
+  };
+
+  // sky and grass
+  const sky = ctx.createLinearGradient(0, 0, 0, horizonY);
+  sky.addColorStop(0, "#7db8dd");
+  sky.addColorStop(1, "#d8ecf5");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, horizonY + 1);
+  ctx.fillStyle = "#3f8f4b";
+  ctx.fillRect(0, horizonY, w, h - horizonY);
+
+  // road: quads from far to near, curbs included
+  const count = tr.samples.length;
+  const anchor = player.sIdx;
+  const idxOf = (i: number) => (((i % count) + count) % count) as number;
+  const quad = (a: Projected, b: Projected, c: Projected, d: Projected, color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineTo(c.x, c.y);
+    ctx.lineTo(d.x, d.y);
+    ctx.closePath();
+    ctx.fill();
+  };
+  const CurbA = "#d94436";
+  const CurbB = "#ece7da";
+  const RH = tr.roadHalf;
+  for (let o = VIEW_AHEAD - 1; o >= -VIEW_BACK; o--) {
+    const sNear = tr.samples[idxOf(anchor + o)]!;
+    const sFar = tr.samples[idxOf(anchor + o + 1)]!;
+    const CURB = 10;
+    const nL = project(sNear.x + sNear.nx * RH, sNear.y + sNear.ny * RH);
+    const nR = project(sNear.x - sNear.nx * RH, sNear.y - sNear.ny * RH);
+    const fL = project(sFar.x + sFar.nx * RH, sFar.y + sFar.ny * RH);
+    const fR = project(sFar.x - sFar.nx * RH, sFar.y - sFar.ny * RH);
+    const nL2 = project(sNear.x + sNear.nx * (RH + CURB), sNear.y + sNear.ny * (RH + CURB));
+    const fL2 = project(sFar.x + sFar.nx * (RH + CURB), sFar.y + sFar.ny * (RH + CURB));
+    const nR2 = project(sNear.x - sNear.nx * (RH + CURB), sNear.y - sNear.ny * (RH + CURB));
+    const fR2 = project(sFar.x - sFar.nx * (RH + CURB), sFar.y - sFar.ny * (RH + CURB));
+    if (!nL || !nR || !fL || !fR || !nL2 || !fL2 || !nR2 || !fR2) continue;
+    const curbColor = Math.floor(idxOf(anchor + o) / 7) % 2 === 0 ? CurbA : CurbB;
+    quad(nL2, fL2, fL, nL, curbColor);
+    quad(nR2, fR2, fR, nR, curbColor);
+    quad(nL, fL, fR, nR, "#4a4e55");
+  }
+
+  // start/finish checkerboard, near enough to see
+  const s0 = tr.samples[0]!;
+  const distToStart = Math.min(
+    Math.abs(anchor - count) < VIEW_BACK + 4 ? tr.length : Infinity,
+    anchor < VIEW_AHEAD ? anchor * SAMPLE_STEP : Infinity,
+  );
+  if (distToStart < 1100) {
+    for (let row = 0; row < 2; row++) {
+      for (let a = -RH + 7, i = 0; a < RH - 7; a += 11, i++) {
+        const along0 = row * 11;
+        const along1 = (row + 1) * 11;
+        const c00 = project(s0.x + s0.tx * along0 + s0.nx * a, s0.y + s0.ty * along0 + s0.ny * a);
+        const c10 = project(s0.x + s0.tx * along1 + s0.nx * a, s0.y + s0.ty * along1 + s0.ny * a);
+        const c01 = project(s0.x + s0.tx * along0 + s0.nx * (a + 11), s0.y + s0.ty * along0 + s0.ny * (a + 11));
+        const c11 = project(s0.x + s0.tx * along1 + s0.nx * (a + 11), s0.y + s0.ty * along1 + s0.ny * (a + 11));
+        if (!c00 || !c10 || !c01 || !c11) continue;
+        quad(c00, c10, c11, c01, (i + row) % 2 === 0 ? "#f2efe6" : "#1c1c1c");
+      }
+    }
+  }
+
+  // fog blends the road into the horizon
+  const fog = ctx.createLinearGradient(0, horizonY - 8, 0, horizonY + 170);
+  fog.addColorStop(0, "rgba(206,224,229,0.95)");
+  fog.addColorStop(1, "rgba(206,224,229,0)");
+  ctx.fillStyle = fog;
+  ctx.fillRect(0, horizonY - 8, w, 178);
+
+  // rival karts as ground-standing billboards, far to near
+  const rivals = race.karts.filter((k) => !k.isPlayer);
+  const drawn: { k: Kart; p: Projected }[] = [];
+  for (const k of rivals) {
+    const p = project(k.pos.x, k.pos.y);
+    if (p && p.depth < 1500) drawn.push({ k, p });
+  }
+  drawn.sort((a, b) => b.p.depth - a.p.depth);
+  for (const { k, p } of drawn) {
+    const fade = Math.min(1, Math.max(0, 1 - (p.depth - 1100) / 500));
+    const size = (focal * 36) / p.depth;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, size * 0.5, size * 0.16, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.translate(p.x, p.y);
+    ctx.scale(1, 0.55);
+    ctx.rotate(wrapAngle(k.angle - cam.yaw));
+    kartShape(ctx, size, k.color);
+    if (k.driftTime >= TUNE.minBoostCharge) {
+      ctx.fillStyle = k.driftTime > 1.6 ? "#ff9d2e" : "#ffd23e";
+      ctx.beginPath();
+      ctx.arc(-18, 12, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // drift smoke / boost flames / grass dust, projected into the scene
+  for (const k of race.karts) {
+    const rearX = k.pos.x - Math.cos(k.angle) * 20;
+    const rearY = k.pos.y - Math.sin(k.angle) * 20;
+    if (k.driftDir !== 0 && Math.abs(k.speed) > 120) spawn(rs, rearX, rearY, "rgba(200,200,205,0.8)", 0.5, 6, 60);
+    if (k.boostTime > 0) spawn(rs, rearX, rearY, Math.random() < 0.5 ? "#ff9d2e" : "#ffd23e", 0.25, 7, 30);
+    if (k.offRoad && Math.abs(k.speed) > 140) spawn(rs, rearX, rearY, "rgba(150,110,70,0.7)", 0.45, 6, 50);
+  }
+  for (let i = rs.particles.length - 1; i >= 0; i--) {
+    const p = rs.particles[i]!;
+    p.age += dt;
+    if (p.age >= p.life) {
+      rs.particles.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    const sp = project(p.x, p.y);
+    if (!sp || sp.depth > 1500) continue;
+    const t = 1 - p.age / p.life;
+    const fade = Math.min(1, Math.max(0, 1 - (sp.depth - 1100) / 500));
+    ctx.globalAlpha = t * fade;
+    ctx.fillStyle = p.color;
+    ctx.beginPath();
+    ctx.arc(sp.x, sp.y, ((focal * 7) / sp.depth) * (0.5 + 0.5 * t), 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // player kart, fixed near the bottom, tilted by steering and drift
+  const bob = Math.sin(performance.now() / 90) * Math.min(2.5, Math.abs(player.speed) / 140);
+  const lean = player.driftDir * 16;
   ctx.save();
-  ctx.translate(w / 2, h / 2);
-  ctx.scale(zoom, zoom);
-  ctx.translate(-camX, -camY);
-
-  ctx.fillStyle = cache.grass;
-  ctx.fillRect(tr.bounds.minX, tr.bounds.minY, tr.bounds.maxX - tr.bounds.minX, tr.bounds.maxY - tr.bounds.minY);
-  drawRoad(ctx, race, cache, true);
-  updateAndDrawParticles(ctx, race, rs, dt);
+  ctx.fillStyle = "rgba(0,0,0,0.3)";
+  ctx.beginPath();
+  ctx.ellipse(w / 2 + lean, h * 0.8 + bob + 34, 100, 26, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.translate(w / 2 + lean, h * 0.8 + bob);
+  ctx.scale(1, 0.5);
+  ctx.rotate(wrapAngle(player.angle - cam.yaw) * 0.9);
+  kartShape(ctx, 190, player.color);
+  if (player.boostTime > 0) {
+    ctx.fillStyle = Math.random() < 0.5 ? "#ff9d2e" : "#ffd23e";
+    ctx.beginPath();
+    ctx.arc(-100, (Math.random() - 0.5) * 24, 12 + Math.random() * 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.restore();
 
   drawHud(ctx, w, h, race, cache);
@@ -379,7 +477,21 @@ export function drawTitle(ctx: CanvasRenderingContext2D, w: number, h: number, r
   ctx.scale(zoom, zoom);
   ctx.translate(-cx, -cy);
   const cache = cacheFor(ctx, race);
-  drawRoad(ctx, race, cache, true);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  ctx.lineWidth = tr.roadHalf * 2 + 18;
+  ctx.strokeStyle = "#d94436";
+  ctx.setLineDash([40, 40]);
+  ctx.stroke(cache.road);
+  ctx.strokeStyle = "#ece7da";
+  ctx.lineDashOffset = 40;
+  ctx.stroke(cache.road);
+  ctx.setLineDash([]);
+  ctx.lineDashOffset = 0;
+  ctx.lineWidth = tr.roadHalf * 2;
+  ctx.strokeStyle = "#4a4e55";
+  ctx.stroke(cache.road);
+  for (const k of race.karts) drawKartTopDown(ctx, k);
   ctx.restore();
   ctx.fillStyle = "rgba(10, 22, 14, 0.45)";
   ctx.fillRect(0, 0, w, h);
@@ -401,5 +513,5 @@ export function drawTitle(ctx: CanvasRenderingContext2D, w: number, h: number, r
 
   ctx.font = "600 20px system-ui, sans-serif";
   ctx.fillStyle = "rgba(255,255,255,0.8)";
-  ctx.fillText("STEER ← →   ·   GAS ↑   ·   BRAKE ↓   ·   DRIFT SHIFT/SPACE", w / 2, h * 0.72);
+  ctx.fillText("STEER ← → / MOUSE   ·   GAS ↑   ·   BRAKE ↓   ·   DRIFT SHIFT/SPACE", w / 2, h * 0.72);
 }

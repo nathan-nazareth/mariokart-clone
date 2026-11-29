@@ -1,8 +1,8 @@
 import { SAMPLE_STEP, type Track } from "./track.ts";
 import type { AiState, Controls, Kart } from "./types.ts";
 
-export function makeAi(): AiState {
-  return { steer: 0, drift: false, releaseTimer: 0, stuckTimer: 0, reverseTimer: 0 };
+export function makeAi(id: number): AiState {
+  return { steer: 0, drift: false, releaseTimer: 0, stuckTimer: 0, reverseTimer: 0, wobble: 0, phase: (id * 2.399) % (2 * Math.PI) };
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -18,6 +18,7 @@ function wrapAngle(a: number): number {
 export function aiControls(k: Kart, tr: Track, dt: number): Controls {
   if (k.finished) return { throttle: 0, brake: 0.4, steer: 0, drift: false };
   const ai = k.ai;
+  ai.wobble += dt;
 
   // unstick: after stalling on a wall, back up briefly
   if (Math.abs(k.speed) < 40) ai.stuckTimer += dt;
@@ -33,15 +34,19 @@ export function aiControls(k: Kart, tr: Track, dt: number): Controls {
 
   const count = tr.samples.length;
   const lookPx = 60 + Math.abs(k.speed) * 0.3;
-  const target = tr.samples[(k.sIdx + Math.round(lookPx / SAMPLE_STEP)) % count]!;
-  const err = wrapAngle(Math.atan2(target.y - k.pos.y, target.x - k.pos.x) - k.angle);
-  const steer = clamp(err * 2.5, -1, 1);
+  const sample = tr.samples[(k.sIdx + Math.round(lookPx / SAMPLE_STEP)) % count]!;
+  // imperfect lines: each driver wanders across the road on its own rhythm
+  const lane = Math.sin(ai.wobble * 0.9 + ai.phase) * 26;
+  const targetX = sample.x + sample.nx * lane;
+  const targetY = sample.y + sample.ny * lane;
+  const err = wrapAngle(Math.atan2(targetY - k.pos.y, targetX - k.pos.x) - k.angle);
+  const steer = clamp(err * 2.5 + Math.sin(ai.wobble * 2.3 + ai.phase) * 0.1, -1, 1);
   ai.steer = steer;
 
   const brake = Math.abs(err) > 0.9 && k.speed > 230 ? 1 : 0;
 
   // drift into hard corners, hold until the corner opens, release for the mini-turbo
-  const wantDrift = Math.abs(steer) > 0.7 && k.speed > 230;
+  const wantDrift = Math.abs(steer) > 0.78 && k.speed > 240;
   if (wantDrift) {
     ai.drift = true;
     ai.releaseTimer = 0;

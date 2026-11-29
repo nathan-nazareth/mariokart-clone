@@ -44,7 +44,7 @@ export function createRace(track: Track, defs: KartDef[]): Race {
       finished: false,
       finishTime: null,
       place: i + 1,
-      ai: makeAi(),
+      ai: makeAi(i),
     };
   });
   return { track, karts, phase: "countdown", clock: COUNTDOWN, time: 0, results: [] };
@@ -58,7 +58,7 @@ function speedScale(race: Race, k: Kart): number {
   if (k.isPlayer) return 1;
   const player = race.karts[0]!; // roster convention: defs[0] is the player
   const behind = player.progress - k.progress;
-  const band = Math.min(0.16, Math.max(-0.07, behind / 2600));
+  const band = Math.min(0.04, Math.max(-0.12, behind / 3000));
   return 1 + band;
 }
 

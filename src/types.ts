@@ -20,6 +20,8 @@ export type AiState = {
   releaseTimer: number;
   stuckTimer: number;
   reverseTimer: number;
+  wobble: number;
+  phase: number;
 };
 
 export type Kart = {
