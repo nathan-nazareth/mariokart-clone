@@ -1,0 +1,73 @@
+import { strict as assert } from "node:assert";
+import { test } from "node:test";
+import { stepKart } from "./kart.ts";
+import { createRace } from "./race.ts";
+import { buildTrack } from "./track.ts";
+import type { Controls } from "./types.ts";
+
+const tr = buildTrack();
+const DT = 1 / 120;
+
+function makeKart(sampleIdx: number) {
+  const race = createRace(tr, [{ name: "t", color: "#fff", isPlayer: true, speedScale: 1 }]);
+  const k = race.karts[0]!;
+  const s = tr.samples[sampleIdx]!;
+  k.pos = { x: s.x, y: s.y };
+  k.angle = Math.atan2(s.ty, s.tx);
+  k.sIdx = sampleIdx;
+  k.sPrev = s.s;
+  k.progress = s.s - tr.length;
+  return k;
+}
+
+const GAS: Controls = { throttle: 1, brake: 0, steer: 0, drift: false };
+
+test("kart accelerates on road", () => {
+  const k = makeKart(150);
+  for (let i = 0; i < 240; i++) stepKart(k, GAS, tr, DT);
+  assert.ok(k.speed > 250, `expected speed > 250, got ${k.speed}`);
+  assert.ok(k.speed <= 340.5, `speed must not exceed cap, got ${k.speed}`);
+  assert.ok(!k.offRoad, "centerline is on road");
+});
+
+test("grass caps top speed", () => {
+  const k = makeKart(150);
+  const s = tr.samples[150]!;
+  k.pos = { x: s.x + s.nx * 100, y: s.y + s.ny * 100 };
+  k.sIdx = 150;
+  for (let i = 0; i < 360; i++) stepKart(k, GAS, tr, DT);
+  assert.ok(k.offRoad, "100px lateral must be off road");
+  assert.ok(k.speed < 160, `grass must slow the kart, got ${k.speed}`);
+});
+
+test("walls contain the kart", () => {
+  const k = makeKart(150);
+  const s = tr.samples[150]!;
+  k.pos = { x: s.x + s.nx * 400, y: s.y + s.ny * 400 };
+  k.sIdx = 150;
+  stepKart(k, GAS, tr, DT);
+  const side = Math.hypot(k.pos.x - tr.samples[k.sIdx]!.x, k.pos.y - tr.samples[k.sIdx]!.y);
+  assert.ok(side <= tr.wallDist + 1, `kart escaped the wall: ${side}`);
+  assert.ok(k.speed < 120, "hitting a wall must shed speed");
+});
+
+test("releasing a charged drift grants a mini-turbo", () => {
+  const k = makeKart(150);
+  for (let i = 0; i < 240; i++) stepKart(k, GAS, tr, DT);
+  const DRIFT: Controls = { throttle: 1, brake: 0, steer: 1, drift: true };
+  for (let i = 0; i < 180; i++) stepKart(k, DRIFT, tr, DT); // 1.5s of charging
+  assert.ok(k.driftDir === 1, "drift must be active");
+  assert.ok(k.driftTime > 0.8, `charge too low: ${k.driftTime}`);
+  stepKart(k, { ...DRIFT, drift: false }, tr, DT);
+  assert.ok(k.boostTime > 0.3, `expected mini-turbo, got ${k.boostTime}`);
+  assert.equal(k.driftDir, 0);
+});
+
+test("uncharged drift release grants no boost", () => {
+  const k = makeKart(150);
+  for (let i = 0; i < 240; i++) stepKart(k, GAS, tr, DT);
+  const DRIFT: Controls = { throttle: 1, brake: 0, steer: 1, drift: true };
+  for (let i = 0; i < 24; i++) stepKart(k, DRIFT, tr, DT); // 0.2s — under threshold
+  stepKart(k, { ...DRIFT, drift: false }, tr, DT);
+  assert.equal(k.boostTime, 0);
+});
