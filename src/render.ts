@@ -1,6 +1,6 @@
 import { TUNE } from "./kart.ts";
 import { lapOf, LAPS, type Race } from "./race.ts";
-import { SAMPLE_STEP, type Track } from "./track.ts";
+import { SAMPLE_STEP, sampleAt, type Track } from "./track.ts";
 import type { Kart } from "./types.ts";
 
 export type Particle = { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string };
@@ -252,6 +252,58 @@ export function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, r
 
   // rival karts as ground-standing billboards, far to near
   const rivals = race.karts.filter((k) => !k.isPlayer);
+  // ramps, item boxes and shells lying on the road
+  for (const ramp of tr.ramps) {
+    const near = sampleAt(tr, ramp.s);
+    const far = sampleAt(tr, ramp.s + 70);
+    const a = project(near.x + near.nx * (ramp.lane - ramp.halfWidth), near.y + near.ny * (ramp.lane - ramp.halfWidth));
+    const b = project(near.x + near.nx * (ramp.lane + ramp.halfWidth), near.y + near.ny * (ramp.lane + ramp.halfWidth));
+    const c = project(far.x + far.nx * (ramp.lane + ramp.halfWidth), far.y + far.ny * (ramp.lane + ramp.halfWidth));
+    const d = project(far.x + far.nx * (ramp.lane - ramp.halfWidth), far.y + far.ny * (ramp.lane - ramp.halfWidth));
+    if (!a || !b || !c || !d) continue;
+    ctx.globalAlpha = Math.min(1, Math.max(0, 1 - (a.depth - 1100) / 500));
+    ctx.fillStyle = "#d94436";
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.lineTo(c.x, c.y);
+    ctx.lineTo(d.x, d.y);
+    ctx.closePath();
+    ctx.fill();
+  }
+  for (let i = 0; i < tr.boxes.length; i++) {
+    if (race.boxTimers[i]! > 0) continue;
+    const box = tr.boxes[i]!;
+    const p = project(box.x, box.y);
+    if (!p || p.depth > 1500) continue;
+    ctx.globalAlpha = Math.min(1, Math.max(0, 1 - (p.depth - 1100) / 500));
+    const size = (focal * 34) / p.depth;
+    ctx.fillStyle = "#f5c542";
+    ctx.strokeStyle = "#8a6a12";
+    ctx.lineWidth = 2;
+    ctx.save();
+    ctx.translate(p.x, p.y);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillRect(-size / 2, -size / 2, size, size);
+    ctx.strokeRect(-size / 2, -size / 2, size, size);
+    ctx.restore();
+  }
+  for (const sh of race.shells) {
+    const smp = sampleAt(tr, sh.s);
+    const p = project(smp.x + smp.nx * sh.lane, smp.y + smp.ny * sh.lane);
+    if (!p || p.depth > 1500) continue;
+    ctx.globalAlpha = Math.min(1, Math.max(0, 1 - (p.depth - 1100) / 500));
+    const r = (focal * 13) / p.depth;
+    ctx.fillStyle = "#3fbf4a";
+    ctx.strokeStyle = "#1d6b26";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+
   const drawn: { k: Kart; p: Projected }[] = [];
   for (const k of rivals) {
     const p = project(k.pos.x, k.pos.y);
@@ -267,9 +319,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, r
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, size * 0.5, size * 0.16, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.translate(p.x, p.y);
+    ctx.translate(p.x, p.y - (focal * k.z) / p.depth);
     ctx.scale(1, 0.55);
-    ctx.rotate(wrapAngle(k.angle - cam.yaw));
+    ctx.rotate(wrapAngle(k.angle - cam.yaw) + (k.spin > 0 ? k.spin * 9 : 0));
     kartShape(ctx, size, k.color);
     if (k.driftTime >= TUNE.minBoostCharge) {
       ctx.fillStyle = k.driftTime > 1.6 ? "#ff9d2e" : "#ffd23e";
@@ -312,14 +364,15 @@ export function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, r
   // player kart, fixed near the bottom, tilted by steering and drift
   const bob = Math.sin(performance.now() / 90) * Math.min(2.5, Math.abs(player.speed) / 140);
   const lean = player.driftDir * 16;
+  const jump = player.z * 0.45;
   ctx.save();
   ctx.fillStyle = "rgba(0,0,0,0.3)";
   ctx.beginPath();
-  ctx.ellipse(w / 2 + lean, h * 0.8 + bob + 34, 100, 26, 0, 0, Math.PI * 2);
+  ctx.ellipse(w / 2 + lean, h * 0.8 + bob + 34, 100 - jump * 0.5, 26 - jump * 0.15, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.translate(w / 2 + lean, h * 0.8 + bob);
+  ctx.translate(w / 2 + lean, h * 0.8 + bob - jump);
   ctx.scale(1, 0.5);
-  ctx.rotate(wrapAngle(player.angle - cam.yaw) * 0.9);
+  ctx.rotate(wrapAngle(player.angle - cam.yaw) * 0.9 + (player.spin > 0 ? player.spin * 9 : 0));
   kartShape(ctx, 190, player.color);
   if (player.boostTime > 0) {
     ctx.fillStyle = Math.random() < 0.5 ? "#ff9d2e" : "#ffd23e";
@@ -354,6 +407,30 @@ function drawHud(ctx: CanvasRenderingContext2D, w: number, h: number, race: Race
   ctx.font = "600 22px ui-monospace, monospace";
   ctx.fillStyle = "#fff";
   ctx.fillText(formatTime(race.time), w - 20, 52);
+
+  // held powerup
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  if (player.powerup) {
+    ctx.font = "800 20px system-ui, sans-serif";
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath();
+    ctx.roundRect(18, h - 88, 150, 46, 10);
+    ctx.fill();
+    ctx.fillStyle = player.powerup === "boost" ? "#ff9d2e" : "#3fbf4a";
+    ctx.beginPath();
+    ctx.arc(46, h - 65, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.fillText(player.powerup === "boost" ? "MUSHROOM" : "SHELL", 70, h - 75);
+    ctx.font = "600 15px ui-monospace, monospace";
+    ctx.fillStyle = "rgba(255,255,255,0.75)";
+    ctx.fillText("E to use", 70, h - 56);
+  } else {
+    ctx.font = "600 16px ui-monospace, monospace";
+    ctx.fillStyle = "rgba(255,255,255,0.45)";
+    ctx.fillText("? boxes give powerups", 22, h - 60);
+  }
 
   // minimap
   const { box, pts, scale } = cache.minimap;

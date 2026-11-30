@@ -5,6 +5,17 @@ export type Controls = {
   brake: number; // 0..1
   steer: number; // -1..1, positive = right
   drift: boolean;
+  use: boolean; // spend the held powerup
+};
+
+export type Powerup = "boost" | "shell";
+
+export type Shell = {
+  s: number; // arc length along the track
+  lane: number; // lateral offset px
+  speed: number; // px/s along the track
+  life: number; // seconds left
+  ownerId: number;
 };
 
 export type KartDef = {
@@ -22,6 +33,7 @@ export type AiState = {
   reverseTimer: number;
   wobble: number;
   phase: number;
+  useIn: number; // seconds until the AI spends its powerup
 };
 
 export type Kart = {
@@ -45,6 +57,12 @@ export type Kart = {
   finishTime: number | null;
   place: number;
   ai: AiState;
+  powerup: Powerup | null;
+  z: number; // height above the road, jump height
+  vz: number; // vertical velocity
+  spin: number; // crash spin-out seconds left
+  crashCooldown: number; // seconds before another car can crash into this one
+  pickupLock: number; // seconds before this kart can grab another item box
 };
 
-export const NO_CONTROLS: Controls = { throttle: 0, brake: 0, steer: 0, drift: false };
+export const NO_CONTROLS: Controls = { throttle: 0, brake: 0, steer: 0, drift: false, use: false };

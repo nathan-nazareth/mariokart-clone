@@ -2,7 +2,7 @@ import { SAMPLE_STEP, type Track } from "./track.ts";
 import type { AiState, Controls, Kart } from "./types.ts";
 
 export function makeAi(id: number): AiState {
-  return { steer: 0, drift: false, releaseTimer: 0, stuckTimer: 0, reverseTimer: 0, wobble: 0, phase: (id * 2.399) % (2 * Math.PI) };
+  return { steer: 0, drift: false, releaseTimer: 0, stuckTimer: 0, reverseTimer: 0, wobble: 0, phase: (id * 2.399) % (2 * Math.PI), useIn: 0 };
 }
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -16,7 +16,7 @@ function wrapAngle(a: number): number {
 }
 
 export function aiControls(k: Kart, tr: Track, dt: number): Controls {
-  if (k.finished) return { throttle: 0, brake: 0.4, steer: 0, drift: false };
+  if (k.finished) return { throttle: 0, brake: 0.4, steer: 0, drift: false, use: false };
   const ai = k.ai;
   ai.wobble += dt;
 
@@ -29,14 +29,14 @@ export function aiControls(k: Kart, tr: Track, dt: number): Controls {
   }
   if (ai.reverseTimer > 0) {
     ai.reverseTimer -= dt;
-    return { throttle: 0, brake: 1, steer: -ai.steer, drift: false };
+    return { throttle: 0, brake: 1, steer: -ai.steer, drift: false, use: false };
   }
 
   const count = tr.samples.length;
   const lookPx = 60 + Math.abs(k.speed) * 0.3;
   const sample = tr.samples[(k.sIdx + Math.round(lookPx / SAMPLE_STEP)) % count]!;
   // imperfect lines: each driver wanders across the road on its own rhythm
-  const lane = Math.sin(ai.wobble * 0.9 + ai.phase) * 26;
+  const lane = Math.sin(ai.wobble * 0.9 + ai.phase) * 55;
   const targetX = sample.x + sample.nx * lane;
   const targetY = sample.y + sample.ny * lane;
   const err = wrapAngle(Math.atan2(targetY - k.pos.y, targetX - k.pos.x) - k.angle);
@@ -61,5 +61,6 @@ export function aiControls(k: Kart, tr: Track, dt: number): Controls {
     brake,
     steer: ai.drift ? clamp(steer + Math.sign(steer) * 0.25, -1, 1) : steer,
     drift: ai.drift,
+    use: k.powerup !== null && ai.useIn <= 0,
   };
 }

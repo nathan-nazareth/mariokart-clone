@@ -18,6 +18,8 @@ export type Track = {
   length: number;
   roadHalf: number;
   wallDist: number;
+  ramps: Ramp[];
+  boxes: BoxSpot[];
   bounds: { minX: number; minY: number; maxX: number; maxY: number };
 };
 
@@ -54,6 +56,40 @@ function catmullRom(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, t: number): Vec2 {
       0.5 *
       (2 * p1.y + (-p0.y + p2.y) * t + (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 + (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
   };
+}
+
+export type Ramp = { s: number; lane: number; halfWidth: number };
+export type BoxSpot = { s: number; lane: number; x: number; y: number };
+
+const RAMP_PLACEMENT: { at: number; lane: number }[] = [
+  { at: 0.16, lane: 0 },
+  { at: 0.56, lane: -45 },
+  { at: 0.7, lane: 45 },
+];
+const BOX_ROWS = [0.12, 0.2, 0.66];
+const BOX_LANES = [-72, -36, 0, 36, 72];
+
+function buildRamps(total: number): Ramp[] {
+  return RAMP_PLACEMENT.map((r) => ({ s: r.at * total, lane: r.lane, halfWidth: 40 }));
+}
+
+function buildBoxes(total: number, samples: TrackSample[]): BoxSpot[] {
+  const count = samples.length;
+  const out: BoxSpot[] = [];
+  for (const at of BOX_ROWS) {
+    const s = at * total;
+    const smp = samples[Math.round(s * count / total) % count]!;
+    for (const lane of BOX_LANES) {
+      out.push({ s, lane, x: smp.x + smp.nx * lane, y: smp.y + smp.ny * lane });
+    }
+  }
+  return out;
+}
+
+export function sampleAt(tr: Track, s: number): TrackSample {
+  const count = tr.samples.length;
+  const idx = Math.round((s / tr.length) * count) % count;
+  return tr.samples[(idx + count) % count]!;
 }
 
 export function buildTrack(): Track {
@@ -123,8 +159,10 @@ export function buildTrack(): Track {
   return {
     samples,
     length: total,
-    roadHalf: 75,
-    wallDist: 130,
+    ramps: buildRamps(total),
+    boxes: buildBoxes(total, samples),
+    roadHalf: 110,
+    wallDist: 185,
     bounds: {
       minX: Math.min(...xs) - MARGIN,
       minY: Math.min(...ys) - MARGIN,
@@ -176,7 +214,7 @@ export function startGrid(tr: Track, slots: number): GridSlot[] {
     const backSamples = Math.round((55 + row * 48) / SAMPLE_STEP);
     const idx = (((count - backSamples) % count) + count) % count;
     const s = tr.samples[idx]!;
-    const lateral = col === 0 ? -30 : 30;
+    const lateral = col === 0 ? -42 : 42;
     grid.push({
       pos: { x: s.x + s.nx * lateral, y: s.y + s.ny * lateral },
       angle: Math.atan2(s.ty, s.tx),

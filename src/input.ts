@@ -54,6 +54,7 @@ export function initInput(canvas: HTMLCanvasElement, canSteer: () => boolean): I
         brake: has("ArrowDown", "KeyS") ? 1 : 0,
         steer: Math.max(-1, Math.min(1, keySteer + mouseSteer)),
         drift: has("ShiftLeft", "ShiftRight", "Space"),
+        use: has("KeyE"),
       };
     },
     consumeStart: () => {

@@ -20,7 +20,7 @@ function makeKart(sampleIdx: number) {
   return k;
 }
 
-const GAS: Controls = { throttle: 1, brake: 0, steer: 0, drift: false };
+const GAS: Controls = { throttle: 1, brake: 0, steer: 0, drift: false, use: false };
 
 test("kart accelerates on road", () => {
   const k = makeKart(150);
@@ -54,7 +54,7 @@ test("walls contain the kart", () => {
 test("releasing a charged drift grants a mini-turbo", () => {
   const k = makeKart(150);
   for (let i = 0; i < 240; i++) stepKart(k, GAS, tr, DT);
-  const DRIFT: Controls = { throttle: 1, brake: 0, steer: 1, drift: true };
+  const DRIFT: Controls = { throttle: 1, brake: 0, steer: 1, drift: true, use: false };
   for (let i = 0; i < 180; i++) stepKart(k, DRIFT, tr, DT); // 1.5s of charging
   assert.ok(k.driftDir === 1, "drift must be active");
   assert.ok(k.driftTime > 0.8, `charge too low: ${k.driftTime}`);
@@ -66,7 +66,7 @@ test("releasing a charged drift grants a mini-turbo", () => {
 test("uncharged drift release grants no boost", () => {
   const k = makeKart(150);
   for (let i = 0; i < 240; i++) stepKart(k, GAS, tr, DT);
-  const DRIFT: Controls = { throttle: 1, brake: 0, steer: 1, drift: true };
+  const DRIFT: Controls = { throttle: 1, brake: 0, steer: 1, drift: true, use: false };
   for (let i = 0; i < 24; i++) stepKart(k, DRIFT, tr, DT); // 0.2s — under threshold
   stepKart(k, { ...DRIFT, drift: false }, tr, DT);
   assert.equal(k.boostTime, 0);

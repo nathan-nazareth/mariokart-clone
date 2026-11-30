@@ -1,5 +1,5 @@
 import { nearest, type Track } from "./track.ts";
-import type { Controls, Kart } from "./types.ts";
+import { NO_CONTROLS, type Controls, type Kart } from "./types.ts";
 
 export const TUNE = {
   maxSpeed: 340, // px/s
@@ -20,6 +20,9 @@ export const TUNE = {
   overspeedDecay: 700,
   wallBump: 0.3, // speed kept after hitting a wall
   bumpCooldown: 0.35,
+  spinDrag: 2.6, // speed decay per second while spinning out
+  gravity: 1500, // px/s^2, jump fall
+  rampLaunch: 520, // px/s vertical speed off a ramp
 } as const;
 
 function clamp(v: number, lo: number, hi: number): number {
@@ -27,6 +30,11 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 export function stepKart(k: Kart, c: Controls, tr: Track, dt: number, scale = 1): void {
+  if (k.spin > 0) {
+    k.spin = Math.max(0, k.spin - dt);
+    k.speed *= Math.max(0, 1 - TUNE.spinDrag * dt);
+    c = NO_CONTROLS;
+  }
   const boosting = k.boostTime > 0;
   const cap = TUNE.maxSpeed * scale * k.speedScale * (k.offRoad ? TUNE.offRoadFactor : 1) * (boosting ? TUNE.boostFactor : 1);
 
@@ -66,7 +74,7 @@ export function stepKart(k: Kart, c: Controls, tr: Track, dt: number, scale = 1)
 
   const near = nearest(tr, k.pos.x, k.pos.y, k.sIdx);
   k.sIdx = near.idx;
-  k.offRoad = Math.abs(near.side) > tr.roadHalf;
+  k.offRoad = k.z <= 0 && Math.abs(near.side) > tr.roadHalf;
   if (Math.abs(near.side) > tr.wallDist) {
     const clamped = clamp(near.side, -tr.wallDist, tr.wallDist);
     k.pos.x = near.sample.x + near.sample.nx * clamped;
@@ -74,6 +82,27 @@ export function stepKart(k: Kart, c: Controls, tr: Track, dt: number, scale = 1)
     if (k.bumpCooldown <= 0) {
       k.speed *= TUNE.wallBump;
       k.bumpCooldown = TUNE.bumpCooldown;
+    }
+  }
+
+  if (k.z > 0 || k.vz > 0) {
+    k.z += k.vz * dt;
+    k.vz -= TUNE.gravity * dt;
+    if (k.z <= 0) {
+      k.z = 0;
+      k.vz = 0;
+    }
+  } else {
+    for (const ramp of tr.ramps) {
+      let ds = near.sample.s - ramp.s;
+      if (ds > tr.length / 2) ds -= tr.length;
+      else if (ds < -tr.length / 2) ds += tr.length;
+      if (Math.abs(ds) > 30) continue;
+      const lateral = (k.pos.x - near.sample.x) * near.sample.nx + (k.pos.y - near.sample.y) * near.sample.ny;
+      if (Math.abs(lateral - ramp.lane) > ramp.halfWidth) continue;
+      k.z = 1;
+      k.vz = TUNE.rampLaunch;
+      break;
     }
   }
 }

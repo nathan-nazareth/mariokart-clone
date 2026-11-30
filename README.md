@@ -21,21 +21,24 @@ Press **Enter** to start. Race 3 laps against 3 AI opponents, seen from behind y
 | Gas | ↑ (or W) |
 | Brake / reverse | ↓ (or S) |
 | Drift / mini-turbo | Shift or Space |
+| Use power-up | E |
 | Start / restart | Enter |
 
 **Mouse steering:** click the canvas to lock the pointer, then hold the mouse off-center to steer (further from center = harder turn). ESC releases the pointer; keyboard steering stays active either way.
 
 Hold **drift** while turning to charge a mini-turbo (sparks turn from yellow to orange); release for a speed boost. Grass is slow. Walls bounce.
 
+Drive through the yellow **? boxes** to get a power-up, then press **E** to spend it: a mushroom gives a burst of speed, a green shell fires forward and spins out whoever it hits. Red **ramps** launch you into the air — you fly over the karts below and land further ahead. Touch another kart and you both spin out, so keep an eye on the traffic.
+
 Add `?auto=1` to the URL for attract mode (all karts AI-driven).
 
 ## How it's built
 
-- `src/track.ts` — closed Catmull-Rom circuit, resampled to uniform arc length; normals, curvature, walls, start grid
-- `src/kart.ts` — driving physics: accel, speed-dependent steering, drift state machine with mini-turbo, off-road, wall collisions
+- `src/track.ts` — closed Catmull-Rom circuit, resampled to uniform arc length; normals, curvature, walls, start grid, ramp and item-box placement
+- `src/kart.ts` — driving physics: accel, speed-dependent steering, drift state machine with mini-turbo, off-road, wall collisions, jump arc
 - `src/ai.ts` — rivals with handicaps and imperfect driving: wandering racing lines, steering wobble, corner braking; a full-gas player is clearly faster
-- `src/race.ts` — race orchestration: countdown, lap counting via continuous arc-length progress, live ranking, results
-- `src/render.ts` — everything drawn procedurally: behind-the-kart perspective camera with fog, rumble strips, billboard karts, particles, HUD, minimap
+- `src/race.ts` — race orchestration: countdown, lap counting via continuous arc-length progress, live ranking, item boxes, shells, kart-to-kart crashes, results
+- `src/render.ts` — everything drawn procedurally: behind-the-kart perspective camera with fog, rumble strips, billboard karts, ramps, item boxes, shells, particles, HUD, minimap
 - `src/main.ts` / `src/input.ts` — fixed-timestep loop (120 Hz sim), keyboard input, pointer-lock mouse steering
 
 Logic modules are DOM-free and covered by `node --test` (`bun run test`), including a full headless AI race that asserts everyone finishes and stays on track. `bun run typecheck` type-checks; `bun run build` outputs `dist/`.
@@ -44,7 +47,7 @@ Logic modules are DOM-free and covered by `node --test` (`bun run test`), includ
 
 Planned upgrades (the reason this repo exists):
 
-- [ ] Item boxes and power-ups
+- [x] Item boxes and power-ups
 - [ ] Coins and a points/spend system
 - [ ] More tracks and character stats
 - [ ] Time trials and ghost replays

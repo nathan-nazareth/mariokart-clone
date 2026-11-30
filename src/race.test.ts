@@ -1,9 +1,8 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { nearest } from "./track.ts";
 import { aiControls } from "./ai.ts";
 import { createRace, lapOf, LAPS, stepRace } from "./race.ts";
-import { buildTrack } from "./track.ts";
+import { buildTrack, nearest, sampleAt } from "./track.ts";
 import type { Kart, KartDef } from "./types.ts";
 
 const tr = buildTrack();
@@ -91,10 +90,49 @@ test("lap counter reaches the last lap and places stay valid", () => {
 
 test("karts cannot move during countdown", () => {
   const race = createRace(tr, ROSTER);
-  const gas = () => ({ throttle: 1, brake: 0, steer: 0, drift: false });
+  const gas = () => ({ throttle: 1, brake: 0, steer: 0, drift: false, use: false });
   for (let i = 0; i < 120; i++) stepRace(race, gas, DT);
   assert.equal(race.phase, "countdown");
   for (const k of race.karts) assert.equal(k.speed, 0, "kart moved during countdown");
+});
+
+test("ramp launches a kart into the air", () => {
+  const race = createRace(tr, ROSTER);
+  const k = race.karts[0]!;
+  const ramp = tr.ramps[0]!;
+  const smp = sampleAt(tr, ramp.s);
+  k.pos = { x: smp.x + smp.nx * ramp.lane, y: smp.y + smp.ny * ramp.lane };
+  k.sIdx = Math.round((ramp.s / tr.length) * tr.samples.length);
+  race.phase = "racing";
+  stepRace(race, () => ({ throttle: 1, brake: 0, steer: 0, drift: false, use: false }), DT);
+  assert.ok(k.z > 0, "kart should be airborne after crossing a ramp");
+});
+
+test("item box grants a powerup and E spends it", () => {
+  const race = createRace(tr, ROSTER);
+  const k = race.karts[0]!;
+  const box = tr.boxes[0]!;
+  k.pos = { x: box.x, y: box.y };
+  k.sIdx = Math.round((box.s / tr.length) * tr.samples.length);
+  race.phase = "racing";
+  stepRace(race, () => ({ throttle: 1, brake: 0, steer: 0, drift: false, use: false }), DT);
+  assert.ok(k.powerup, "kart should pick up a powerup");
+  stepRace(race, () => ({ throttle: 1, brake: 0, steer: 0, drift: false, use: true }), DT);
+  assert.equal(k.powerup, null, "using a powerup should empty the slot");
+  assert.ok(k.boostTime > 0 || race.shells.length === 1, "powerup should have an effect");
+});
+
+test("karts that touch crash and spin", () => {
+  const race = createRace(tr, ROSTER);
+  const a = race.karts[0]!;
+  const b = race.karts[1]!;
+  const smp = sampleAt(tr, 0);
+  a.pos = { x: smp.x, y: smp.y };
+  b.pos = { x: smp.x + 10, y: smp.y };
+  race.phase = "racing";
+  stepRace(race, () => ({ throttle: 0, brake: 0, steer: 0, drift: false, use: false }), DT);
+  assert.ok(a.spin > 0, "crashing kart should spin");
+  assert.ok(b.spin > 0, "crashed kart should spin");
 });
 
 test("finished karts rank ahead of unfinished ones", () => {
@@ -102,11 +140,11 @@ test("finished karts rank ahead of unfinished ones", () => {
   const karts: Kart[] = race.karts;
   // get past the countdown so ranking runs
   race.clock = DT;
-  stepRace(race, () => ({ throttle: 0, brake: 1, steer: 0, drift: false }), DT);
+  stepRace(race, () => ({ throttle: 0, brake: 1, steer: 0, drift: false, use: false }), DT);
   assert.equal(race.phase, "racing");
   // kart 2 has finished, the others are still racing
   karts[2]!.finished = true;
   karts[2]!.finishTime = 42;
-  stepRace(race, () => ({ throttle: 0, brake: 1, steer: 0, drift: false }), DT);
+  stepRace(race, () => ({ throttle: 0, brake: 1, steer: 0, drift: false, use: false }), DT);
   assert.equal(karts[2]!.place, 1, "only finisher must lead");
 });
