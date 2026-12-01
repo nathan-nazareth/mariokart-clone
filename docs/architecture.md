@@ -65,3 +65,6 @@ src/
   an attract-mode race; `node scripts/verify-shot.mjs <title.png> <race.png>`
   asserts the renderer produced a real scene (color histograms). Use both
   before and after any renderer change.
+- `bun run test:e2e` (optional, local only) runs Playwright against the dev
+  server in the system Chrome: boot, race start, attract mode, and a
+  console-error watch. Not part of CI or `verify`.
