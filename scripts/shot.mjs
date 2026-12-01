@@ -1,31 +1,18 @@
 // Dev tool: capture title and attract-mode race screenshots with headless Chrome,
-// for use with scripts/verify-shot.mjs. Usage: node scripts/shot.mjs <outDir>
+// for use with scripts/verify-shot.mjs. Usage: node scripts/shot.mjs [outDir]
 import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
-import { extname, resolve } from "node:path";
+import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { safeResolve } from "./serve-util.mjs";
+import { createStaticServer } from "./serve-util.mjs";
 
 // resolve under the OS temp dir: MSYS "absolute" paths differ from Windows ones
 const outDir = process.argv[2] ? resolve(process.argv[2]) : join(tmpdir(), "superkart-shots");
 mkdirSync(outDir, { recursive: true });
 
-const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml" };
 const root = resolve(fileURLToPath(new URL("../dist", import.meta.url)));
-const server = createServer((req, res) => {
-  const file = safeResolve(root, decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname));
-  try {
-    res.writeHead(200, { "content-type": MIME[extname(file)] ?? "application/octet-stream" });
-    res.end(readFileSync(file));
-  } catch {
-    res.writeHead(404);
-    res.end("not found");
-  }
-});
+const server = createStaticServer(root);
 
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const port = server.address().port;
