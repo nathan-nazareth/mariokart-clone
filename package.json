@@ -22,5 +22,7 @@
   },
   "engines": {
     "node": ">=24"
-  }
+  },
+  "description": "Super Kart: a top-down pseudo-3D kart racer built with TypeScript and Canvas 2D. Zero runtime dependencies.",
+  "license": "MIT"
 }
