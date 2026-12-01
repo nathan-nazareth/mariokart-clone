@@ -27,6 +27,7 @@ for (const seed of [42, 1337, 90210]) {
       use: rnd() < 0.05,
     });
     for (let i = 1; i <= 3600; i++) {
+      const progressBefore = new Map(race.karts.map((k) => [k.id, k.progress]));
       stepRace(race, controlsFor, DT);
       if (i % 300 !== 0) continue;
       for (const k of race.karts) {
@@ -35,6 +36,24 @@ for (const seed of [42, 1337, 90210]) {
         assert.ok(Number.isFinite(k.progress), `${k.name} progress went non-finite`);
         const near = nearest(tr, k.pos.x, k.pos.y, k.sIdx);
         assert.ok(Math.abs(near.side) <= tr.wallDist + 2, `${k.name} escaped the walls (side ${near.side})`);
+        // driving backwards is legal (unstick recovery) but must stay bounded
+        const back = progressBefore.get(k.id)! - k.progress;
+        assert.ok(back <= 400, `${k.name} lost too much progress in one 2.5s window: ${back.toFixed(0)}px`);
+        assert.ok(k.powerup === null || k.powerup === "boost" || k.powerup === "shell", `${k.name} held an invalid powerup`);
+      }
+      for (let b = 0; b < race.boxTimers.length; b++) {
+        const t = race.boxTimers[b]!;
+        assert.ok(t >= 0 && t <= 5, `box ${b} timer out of range: ${t}`);
+      }
+      for (let x = 0; x < race.karts.length; x++) {
+        for (let y = x + 1; y < race.karts.length; y++) {
+          const a = race.karts[x]!;
+          const b = race.karts[y]!;
+          const d = Math.hypot(a.pos.x - b.pos.x, a.pos.y - b.pos.y);
+          if (d >= 30) continue;
+          const separated = a.crashCooldown > 0 || b.crashCooldown > 0 || a.z > 4 || b.z > 4;
+          assert.ok(separated, `${a.name} and ${b.name} overlap without a crash state (d ${d.toFixed(0)})`);
+        }
       }
     }
   });
