@@ -1,5 +1,5 @@
 import { SAMPLE_STEP, type Track } from "./track.ts";
-import type { AiState, Controls, Kart } from "./types.ts";
+import { wrapAngle, type AiState, type Controls, type Kart } from "./types.ts";
 
 export function makeAi(id: number): AiState {
   return { steer: 0, drift: false, releaseTimer: 0, stuckTimer: 0, reverseTimer: 0, wobble: 0, phase: (id * 2.399) % (2 * Math.PI), useIn: 0 };
@@ -7,12 +7,6 @@ export function makeAi(id: number): AiState {
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
-}
-
-function wrapAngle(a: number): number {
-  while (a > Math.PI) a -= 2 * Math.PI;
-  while (a < -Math.PI) a += 2 * Math.PI;
-  return a;
 }
 
 export function aiControls(k: Kart, tr: Track, dt: number): Controls {

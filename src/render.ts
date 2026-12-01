@@ -4,7 +4,7 @@ import { drawHud } from "./render/hud.ts";
 import { TUNE } from "./kart.ts";
 import type { Race } from "./race.ts";
 import { sampleAt, SAMPLE_STEP, type Track } from "./track.ts";
-import type { Kart } from "./types.ts";
+import { wrapAngle, type Kart } from "./types.ts";
 
 export type Particle = { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string };
 
@@ -16,12 +16,6 @@ export type RenderState = {
 const CAM = { back: 95, height: 58, fovX: 1.5, horizonFrac: 0.44, lerpPos: 9, lerpYaw: 6 } as const;
 const VIEW_AHEAD = 240; // track samples drawn forward (~1440px)
 const VIEW_BACK = 22; // samples behind the camera
-
-function wrapAngle(a: number): number {
-  while (a > Math.PI) a -= 2 * Math.PI;
-  while (a < -Math.PI) a += 2 * Math.PI;
-  return a;
-}
 
 export function createRenderState(): RenderState {
   return { particles: [], cam: { x: 0, y: 0, yaw: 0 } };

@@ -66,3 +66,10 @@ export type Kart = {
 };
 
 export const NO_CONTROLS: Controls = { throttle: 0, brake: 0, steer: 0, drift: false, use: false };
+
+/** Wrap an angle into [-PI, PI]. */
+export function wrapAngle(a: number): number {
+  a = (a + Math.PI) % (2 * Math.PI);
+  if (a < 0) a += 2 * Math.PI;
+  return a - Math.PI;
+}
