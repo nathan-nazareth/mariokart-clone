@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { countdownText } from "./render.ts";
+import { countdownText } from "./render/hud.ts";
 
 test("countdown never shows 4 despite the 3.2s lead-in", () => {
   assert.equal(countdownText(3.2), "3");
