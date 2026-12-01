@@ -56,6 +56,14 @@ node scripts/verify-shot.mjs <title.png> <race.png>     # asserts the scene actu
 
 Useful when touching the renderer: capture before and after, then compare.
 
+## Browser E2E (optional, local only)
+
+```sh
+bun run test:e2e    # Playwright drives the system Chrome: boot, race start, attract mode, console-error watch
+```
+
+Requires Chrome installed. Not part of CI or `bun run verify`.
+
 ## Roadmap
 
 Planned upgrades (the reason this repo exists):

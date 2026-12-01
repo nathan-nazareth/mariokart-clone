@@ -11,9 +11,11 @@
     "test": "node --experimental-strip-types --test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "verify": "bun run lint && bun run typecheck && bun run build && bun run test"
+    "verify": "bun run lint && bun run typecheck && bun run build && bun run test",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
     "@types/node": "^26.6.11",
     "eslint": "^10.16.0",
     "typescript": "~5.9.2",
