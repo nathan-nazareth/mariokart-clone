@@ -20,5 +20,6 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run lint
       - run: bun run typecheck
-      - run: bun run test
+      # build before test: the static-server integration test serves dist/
       - run: bun run build
+      - run: bun run test

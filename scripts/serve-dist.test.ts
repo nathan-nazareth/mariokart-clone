@@ -18,11 +18,15 @@ test("index and nested paths stay inside root", () => {
 
 test("traversal attempts fall back to index.html inside root", () => {
   // the HTTP handler decodes %2e/%2f before calling safeResolve, so test decoded forms
-  for (const p of ["/../../package.json", "/a/../../secret.txt", "/..\\..\\win.txt", "/x/.."]) {
+  for (const p of ["/../../package.json", "/a/../../secret.txt", "/x/.."]) {
     const out = safeResolve(root, p);
     assert.ok(contained(out), `${p} escaped root: ${out}`);
     assert.equal(out, resolve(root, "index.html"), `${p} must fall back to index.html`);
   }
+  // backslashes are separators on Windows and plain filename characters on POSIX;
+  // the invariant that must hold on every platform is containment
+  const out = safeResolve(root, "/..\\..\\win.txt");
+  assert.ok(contained(out), `escaped: ${out}`);
 });
 
 test("decoded traversal after query-free decode is contained", () => {
