@@ -1,7 +1,7 @@
 // Dev tool: serve ./dist on a random free port and print the URL.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
-import { extname, join, resolve } from "node:path";
+import { extname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { safeResolve } from "./serve-util.mjs";
 
