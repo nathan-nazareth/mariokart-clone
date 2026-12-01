@@ -25,6 +25,7 @@ Press **Enter** to start. Race 3 laps against 3 AI opponents, seen from behind y
 | Drift / mini-turbo | Shift or Space |
 | Use power-up | E |
 | Start / restart | Enter |
+| Mute sounds | M |
 
 **Mouse steering:** click the canvas to lock the pointer, then hold the mouse off-center to steer (further from center = harder turn). ESC releases the pointer; keyboard steering stays active either way.
 

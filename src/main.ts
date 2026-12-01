@@ -1,4 +1,5 @@
 import { aiControls } from "./ai.ts";
+import { createAudio } from "./audio.ts";
 import { initInput } from "./input.ts";
 import { createRace, ROSTER, stepRace, type Race } from "./race.ts";
 import { createRenderState, drawFrame, drawTitle, resetRender } from "./render.ts";
@@ -51,6 +52,14 @@ resize();
 let last = performance.now();
 let acc = 0;
 
+// procedural SFX; browsers require a user gesture before audio starts
+const audio = createAudio();
+window.addEventListener("keydown", (e) => {
+  if (e.code === "KeyM") audio.toggleMute();
+  else audio.unlock();
+});
+canvas.addEventListener("click", () => audio.unlock());
+
 function frame(now: number): void {
   const dt = Math.min((now - last) / 1000, 0.1);
   last = now;
@@ -62,6 +71,7 @@ function frame(now: number): void {
     while (acc >= FIXED) {
       stepRace(race, controlsFor, FIXED);
       acc -= FIXED;
+      audio.update(race, FIXED);
     }
   }
 

@@ -12,7 +12,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "verify": "bun run lint && bun run typecheck && bun run build && bun run test",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "deploy": "bun run build && wrangler deploy"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
