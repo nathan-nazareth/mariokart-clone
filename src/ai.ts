@@ -16,7 +16,8 @@ function wrapAngle(a: number): number {
 }
 
 export function aiControls(k: Kart, tr: Track, dt: number): Controls {
-  if (k.finished) return { throttle: 0, brake: 0.4, steer: 0, drift: false, use: false };
+  // finished karts coast to a stop: any brake input would flip into reverse
+  if (k.finished) return { throttle: 0, brake: 0, steer: 0, drift: false, use: false };
   const ai = k.ai;
   ai.wobble += dt;
 
