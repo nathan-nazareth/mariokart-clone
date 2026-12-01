@@ -58,3 +58,17 @@ for (const seed of [42, 1337, 90210]) {
     }
   });
 }
+
+test("adversarial: every kart pinned at full throttle and full steer stays on the track", () => {
+  const race = createRace(tr, ROSTER);
+  const controlsFor = () => ({ throttle: 1, brake: 0, steer: 1, drift: false, use: false });
+  for (let i = 1; i <= 7200; i++) {
+    stepRace(race, controlsFor, DT);
+    if (i % 600 !== 0) continue;
+    for (const k of race.karts) {
+      assert.ok(Number.isFinite(k.progress) && Number.isFinite(k.speed), `${k.name} went non-finite under constant input`);
+      const near = nearest(tr, k.pos.x, k.pos.y, k.sIdx);
+      assert.ok(Math.abs(near.side) <= tr.wallDist + 2, `${k.name} escaped the walls under constant input (side ${near.side})`);
+    }
+  }
+});
