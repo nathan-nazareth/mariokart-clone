@@ -1,16 +1,9 @@
 import { aiControls } from "./ai.ts";
 import { initInput } from "./input.ts";
-import { createRace, stepRace, type Race } from "./race.ts";
+import { createRace, ROSTER, stepRace, type Race } from "./race.ts";
 import { createRenderState, drawFrame, drawTitle, resetRender } from "./render.ts";
 import { buildTrack } from "./track.ts";
-import { NO_CONTROLS, type Controls, type Kart, type KartDef } from "./types.ts";
-
-const ROSTER: KartDef[] = [
-  { name: "You", color: "#e5382c", isPlayer: true, speedScale: 1 },
-  { name: "Viper", color: "#2fa84f", isPlayer: false, speedScale: 0.84 },
-  { name: "Mango", color: "#f2b632", isPlayer: false, speedScale: 0.825 },
-  { name: "Cobalt", color: "#3aa8e0", isPlayer: false, speedScale: 0.81 },
-];
+import { NO_CONTROLS, type Controls, type Kart } from "./types.ts";
 
 const FIXED = 1 / 120;
 

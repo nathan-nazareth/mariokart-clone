@@ -5,6 +5,14 @@ import { type Controls, type Kart, type KartDef, type Shell } from "./types.ts";
 
 export const LAPS = 3;
 
+// roster convention: defs[0] is the player the camera and rubber-banding follow
+export const ROSTER: KartDef[] = [
+  { name: "You", color: "#e5382c", isPlayer: true, speedScale: 1 },
+  { name: "Viper", color: "#2fa84f", isPlayer: false, speedScale: 0.84 },
+  { name: "Mango", color: "#f2b632", isPlayer: false, speedScale: 0.825 },
+  { name: "Cobalt", color: "#3aa8e0", isPlayer: false, speedScale: 0.81 },
+];
+
 export type RacePhase = "countdown" | "racing" | "playerFinished" | "results";
 
 export type Race = {
