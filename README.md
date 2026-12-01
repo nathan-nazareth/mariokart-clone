@@ -1,5 +1,7 @@
 # Super Kart
 
+[![CI](https://github.com/nathan-nazareth/mariokart-clone/actions/workflows/ci.yml/badge.svg)](https://github.com/nathan-nazareth/mariokart-clone/actions/workflows/ci.yml)
+
 A top-down Mario Kart–style racer built from scratch — canvas 2D, TypeScript, zero runtime dependencies. Fan project with original code and art; not affiliated with Nintendo.
 
 ![Gameplay](docs/screenshot.png)
