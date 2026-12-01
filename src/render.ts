@@ -146,6 +146,11 @@ function formatTime(t: number): string {
   return `${m}:${String(s).padStart(2, "0")}.${String(cs).padStart(2, "0")}`;
 }
 
+// countdown starts at 3.2s of lead-in; ceil would flash "4" for the first 0.2s
+export function countdownText(clock: number): string {
+  return String(Math.min(3, Math.max(1, Math.ceil(clock))));
+}
+
 type Projected = { x: number; y: number; depth: number; lateral: number };
 
 export function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, race: Race, rs: RenderState, dt: number): void {
@@ -468,11 +473,10 @@ function drawHud(ctx: CanvasRenderingContext2D, w: number, h: number, race: Race
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   if (race.phase === "countdown") {
-    const n = Math.ceil(race.clock);
     ctx.font = "900 120px system-ui, sans-serif";
     ctx.strokeStyle = "rgba(0,0,0,0.5)";
     ctx.lineWidth = 8;
-    const text = String(Math.max(1, n));
+    const text = countdownText(race.clock);
     ctx.strokeText(text, w / 2, h / 2 - 40);
     ctx.fillStyle = "#fff";
     ctx.fillText(text, w / 2, h / 2 - 40);
