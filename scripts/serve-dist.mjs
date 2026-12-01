@@ -9,7 +9,15 @@ const MIME = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css
 const root = resolve(fileURLToPath(new URL("../dist", import.meta.url)));
 
 const server = createServer((req, res) => {
-  const urlPath = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent(new URL(req.url ?? "/", "http://x").pathname);
+  } catch {
+    // malformed percent-encoding must not crash the server
+    res.writeHead(400);
+    res.end("bad request");
+    return;
+  }
   const file = safeResolve(root, urlPath);
   try {
     const body = readFileSync(file);
