@@ -1,7 +1,7 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import type { TrackCache } from "./render/cache.ts";
-import { countdownText, drawHud } from "./render/hud.ts";
+import { drawHud } from "./render/hud.ts";
 import { createRace, ROSTER, stepRace } from "./race.ts";
 import { buildTrack } from "./track.ts";
 
