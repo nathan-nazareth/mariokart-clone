@@ -38,10 +38,21 @@ Add `?auto=1` to the URL for attract mode (all karts AI-driven).
 - `src/kart.ts` — driving physics: accel, speed-dependent steering, drift state machine with mini-turbo, off-road, wall collisions, jump arc
 - `src/ai.ts` — rivals with handicaps and imperfect driving: wandering racing lines, steering wobble, corner braking; a full-gas player is clearly faster
 - `src/race.ts` — race orchestration: countdown, lap counting via continuous arc-length progress, live ranking, item boxes, shells, kart-to-kart crashes, results
-- `src/render.ts` — everything drawn procedurally: behind-the-kart perspective camera with fog, rumble strips, billboard karts, ramps, item boxes, shells, particles, HUD, minimap
+- `src/render.ts` — behind-the-kart perspective camera with fog: layered paint order for road, ramps, item boxes, shells, billboard karts, particles
+- `src/render/` — renderer internals: cached track path + minimap (`cache.ts`), kart sprite art (`art.ts`), HUD/minimap/banners/results (`hud.ts`)
 - `src/main.ts` / `src/input.ts` — fixed-timestep loop (120 Hz sim), keyboard input, pointer-lock mouse steering
 
-Logic modules are DOM-free and covered by `node --test` (`bun run test`), including a full headless AI race that asserts everyone finishes and stays on track. `bun run typecheck` type-checks; `bun run build` outputs `dist/`.
+Logic modules are DOM-free and covered by `node --test` (`bun run test`), including a full headless AI race that asserts everyone finishes and stays on track. `bun run verify` runs lint, typecheck, tests and the production build in one go; `docs/architecture.md` maps the modules, data flow and conventions.
+
+## Visual checks
+
+```sh
+bun run build
+node scripts/shot.mjs                                   # captures title + attract-mode screenshots
+node scripts/verify-shot.mjs <title.png> <race.png>     # asserts the scene actually rendered
+```
+
+Useful when touching the renderer: capture before and after, then compare.
 
 ## Roadmap
 
