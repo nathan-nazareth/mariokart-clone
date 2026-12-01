@@ -1,7 +1,7 @@
-import { aiControls, makeAi } from "./ai.ts";
+import { makeAi } from "./ai.ts";
 import { stepKart } from "./kart.ts";
 import { sampleAt, startGrid, type Track } from "./track.ts";
-import { NO_CONTROLS, type Controls, type Kart, type KartDef, type Shell } from "./types.ts";
+import { type Controls, type Kart, type KartDef, type Shell } from "./types.ts";
 
 export const LAPS = 3;
 
@@ -145,11 +145,6 @@ export function stepRace(race: Race, controlsFor: (kart: Kart) => Controls, dt: 
   }
 }
 
-// Convenience driver used by attract mode and tests: every kart runs the AI.
-export function aiRaceControls(race: Race): (kart: Kart) => Controls {
-  return (k) => aiControls(k, race.track, 1 / 120);
-}
-
 function usePowerup(race: Race, k: Kart): void {
   const tr = race.track;
   k.pickupLock = 0.75;
@@ -243,4 +238,3 @@ function collideKarts(race: Race): void {
   }
 }
 
-export { NO_CONTROLS };
