@@ -6,7 +6,12 @@ export type TrackCache = {
   minimap: { pts: [number, number][]; box: { x: number; y: number; w: number; h: number }; scale: number };
 };
 
-const trackCache = new WeakMap<Track, TrackCache>();
+let trackCache = new WeakMap<Track, TrackCache>();
+
+/** Drop cached context-bound resources; call after the canvas context is restored. */
+export function resetCaches(): void {
+  trackCache = new WeakMap();
+}
 
 const MM_W = 210;
 const MM_H = 150;

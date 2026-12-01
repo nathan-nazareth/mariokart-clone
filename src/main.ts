@@ -2,6 +2,7 @@ import { aiControls } from "./ai.ts";
 import { initInput } from "./input.ts";
 import { createRace, ROSTER, stepRace, type Race } from "./race.ts";
 import { createRenderState, drawFrame, drawTitle, resetRender } from "./render.ts";
+import { resetCaches } from "./render/cache.ts";
 import { buildTrack } from "./track.ts";
 import { NO_CONTROLS, type Controls, type Kart } from "./types.ts";
 
@@ -31,7 +32,8 @@ function controlsFor(k: Kart): Controls {
 }
 
 function resize(): void {
-  const dpr = window.devicePixelRatio || 1;
+  // cap the backing-store scale at 2: dpr 3+ burns fill-rate for no visible gain
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
   canvas.width = Math.round(innerWidth * dpr);
   canvas.height = Math.round(innerHeight * dpr);
 }
@@ -39,6 +41,10 @@ let titleNeedsDraw = true;
 window.addEventListener("resize", () => {
   resize();
   titleNeedsDraw = true; // resizing the canvas buffer wipes it
+});
+canvas.addEventListener("contextrestored", () => {
+  resetCaches(); // cached patterns belong to the dead context
+  titleNeedsDraw = true;
 });
 resize();
 
