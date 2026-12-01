@@ -4,6 +4,23 @@ import { buildTrack, nearest, SAMPLE_STEP, sampleAt, startGrid } from "./track.t
 
 const tr = buildTrack();
 
+test("track geometry: samples are continuous and the road never folds on itself", () => {
+  const samples = tr.samples;
+  for (let i = 0; i < samples.length; i++) {
+    const a = samples[i]!;
+    const b = samples[(i + 1) % samples.length]!;
+    const gap = Math.hypot(a.x - b.x, a.y - b.y);
+    assert.ok(gap <= SAMPLE_STEP * 1.2 + 1, `sample ${i} jumps ${gap.toFixed(1)}px from its neighbour`);
+    // adjacent tangents must not swing sharply; folded centerlines would overlap the road
+    const ha = Math.atan2(a.ty, a.tx);
+    const hb = Math.atan2(b.ty, b.tx);
+    let turn = hb - ha;
+    while (turn > Math.PI) turn -= 2 * Math.PI;
+    while (turn < -Math.PI) turn += 2 * Math.PI;
+    assert.ok(Math.abs(turn) <= 0.2, `sample ${i} turns ${((Math.abs(turn) * 180) / Math.PI).toFixed(1)}° in ${SAMPLE_STEP}px`);
+  }
+});
+
 test("track is a closed, drivable loop", () => {
   assert.ok(tr.samples.length > 500, `expected many samples, got ${tr.samples.length}`);
   assert.ok(tr.length > 4000, `track too short: ${tr.length}`);
