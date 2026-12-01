@@ -35,7 +35,11 @@ function resize(): void {
   canvas.width = Math.round(innerWidth * dpr);
   canvas.height = Math.round(innerHeight * dpr);
 }
-window.addEventListener("resize", resize);
+let titleNeedsDraw = true;
+window.addEventListener("resize", () => {
+  resize();
+  titleNeedsDraw = true; // resizing the canvas buffer wipes it
+});
 resize();
 
 let last = performance.now();
@@ -59,8 +63,13 @@ function frame(now: number): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   const w = innerWidth;
   const h = innerHeight;
-  if (mode === "title") drawTitle(ctx, w, h, race);
-  else drawFrame(ctx, w, h, race, rs, dt);
+  if (mode === "title") {
+    // the title scene is static; repaint only when the canvas buffer was wiped
+    if (titleNeedsDraw) {
+      drawTitle(ctx, w, h, race);
+      titleNeedsDraw = false;
+    }
+  } else drawFrame(ctx, w, h, race, rs, dt);
 
   if (mode === "race" && !auto && !input.pointerLocked() && race.phase !== "results") {
     const pulse = 0.55 + 0.45 * Math.sin(now / 400);
