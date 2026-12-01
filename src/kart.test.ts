@@ -83,3 +83,41 @@ test("a spin-out cancels drift charge without granting a mini-turbo", () => {
   assert.equal(k.boostTime, 0, "spin-out must not grant a mini-turbo");
   assert.equal(k.driftDir, 0, "spin-out must cancel the drift");
 });
+
+test("holding brake stops the kart and then reverses it", () => {
+  const k = makeKart(150);
+  for (let i = 0; i < 240; i++) stepKart(k, GAS, tr, DT);
+  const BRAKE: Controls = { throttle: 0, brake: 1, steer: 0, drift: false, use: false };
+  let sawNegative = false;
+  for (let i = 0; i < 300; i++) {
+    stepKart(k, BRAKE, tr, DT);
+    if (k.speed < 0) sawNegative = true;
+  }
+  assert.ok(sawNegative, "sustained brake must eventually reverse");
+  assert.ok(k.speed >= -TUNE.reverseMax - 1, `reverse must cap at ${-TUNE.reverseMax}, got ${k.speed}`);
+});
+
+test("a boost pushes the kart past the normal top speed", () => {
+  const k = makeKart(150);
+  k.boostTime = 1.0;
+  let peak = 0;
+  for (let i = 0; i < 240; i++) {
+    stepKart(k, GAS, tr, DT);
+    peak = Math.max(peak, k.speed);
+  }
+  assert.ok(peak > TUNE.maxSpeed * 1.1, `boosted peak ${peak} must exceed the normal cap ${TUNE.maxSpeed}`);
+  assert.ok(peak <= TUNE.maxSpeed * TUNE.boostFactor + 1, `boosted peak ${peak} must respect the boost cap`);
+});
+
+test("a spin-out sheds most of the speed and never reverses from spin drag", () => {
+  const k = makeKart(150);
+  for (let i = 0; i < 240; i++) stepKart(k, GAS, tr, DT);
+  k.spin = 1.1;
+  let minSpeed = Infinity;
+  for (let i = 0; i < 132; i++) {
+    stepKart(k, GAS, tr, DT);
+    minSpeed = Math.min(minSpeed, k.speed);
+  }
+  assert.ok(minSpeed > -1, `spin drag must never reverse the kart (min ${minSpeed})`);
+  assert.ok(k.speed < TUNE.maxSpeed * 0.5, `kart should be mostly stopped after a spin, got ${k.speed}`);
+});

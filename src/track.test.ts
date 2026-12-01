@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { buildTrack, nearest, SAMPLE_STEP, startGrid } from "./track.ts";
+import { buildTrack, nearest, SAMPLE_STEP, sampleAt, startGrid } from "./track.ts";
 
 const tr = buildTrack();
 
@@ -44,5 +44,37 @@ test("start grid sits just behind the line", () => {
     assert.ok(back > 0 && back < 200, `grid slot too far from line: ${back}`);
     const near = nearest(tr, slot.pos.x, slot.pos.y, -1);
     assert.ok(near.dist < tr.roadHalf, "grid slot must be on the road");
+  }
+});
+
+test("sampleAt wraps requests around the loop", () => {
+  const a = tr.samples[10]!;
+  const b = sampleAt(tr, a.s + tr.length);
+  const c = sampleAt(tr, a.s - tr.length);
+  const d = sampleAt(tr, a.s + tr.length * 4);
+  for (const p of [b, c, d]) {
+    assert.ok(Math.hypot(p.x - a.x, p.y - a.y) < SAMPLE_STEP * 1.5, `sampleAt failed to wrap (dx ${Math.hypot(p.x - a.x, p.y - a.y)})`);
+  }
+});
+
+test("item boxes and ramps sit on the road", () => {
+  for (const box of tr.boxes) {
+    assert.ok(Math.abs(box.lane) <= tr.roadHalf, `box lane ${box.lane} off the road`);
+    const near = nearest(tr, box.x, box.y, -1);
+    assert.ok(near.dist < tr.roadHalf, `box at (${box.x.toFixed(0)}, ${box.y.toFixed(0)}) not on the road`);
+  }
+  for (const ramp of tr.ramps) {
+    const smp = sampleAt(tr, ramp.s);
+    const cx = smp.x + smp.nx * ramp.lane;
+    const cy = smp.y + smp.ny * ramp.lane;
+    const near = nearest(tr, cx, cy, -1);
+    assert.ok(near.dist + ramp.halfWidth < tr.wallDist, "ramp must clear the walls");
+  }
+});
+
+test("track bounds contain every sample with margin", () => {
+  for (const s of tr.samples) {
+    assert.ok(s.x > tr.bounds.minX && s.x < tr.bounds.maxX, "x outside bounds");
+    assert.ok(s.y > tr.bounds.minY && s.y < tr.bounds.maxY, "y outside bounds");
   }
 });

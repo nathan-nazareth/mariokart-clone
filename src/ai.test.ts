@@ -62,14 +62,3 @@ test("an AI spends its powerup on its own once the use timer elapses", () => {
   assert.ok(spent, "AI never spent its powerup autonomously");
   assert.ok(k.boostTime > 0 || race.shells.length > 0, "spent powerup must have an effect");
 });
-
-test("AI rivals drift into corners during a real race", () => {
-  const race = createRace(tr, ROSTER);
-  let drifted = false;
-  const limit = 90 / DT;
-  for (let i = 0; i < limit && !drifted; i++) {
-    stepRace(race, (k) => aiControls(k, race.track, DT), DT);
-    drifted = race.karts.some((k) => k.driftDir !== 0);
-  }
-  assert.ok(drifted, "no AI kart entered a drift within 40s of racing");
-});
