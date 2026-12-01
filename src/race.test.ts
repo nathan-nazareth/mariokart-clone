@@ -148,7 +148,8 @@ const IDLE = () => ({ throttle: 0, brake: 0, steer: 0, drift: false, use: false 
 
 test("a shell hits a kart ahead and the thrower is immune", () => {
   const race = createRace(tr, ROSTER);
-  const [a, b] = race.karts;
+  const a = race.karts[0]!;
+  const b = race.karts[1]!;
   const smpA = sampleAt(tr, 2000);
   const smpB = sampleAt(tr, 2200);
   a.pos = { x: smpA.x, y: smpA.y };
@@ -219,7 +220,8 @@ test("a mushroom floors the speed even from a standstill", () => {
 
 test("an airborne kart clears a grounded one, then landing crashes", () => {
   const race = createRace(tr, ROSTER);
-  const [a, b] = race.karts;
+  const a = race.karts[0]!;
+  const b = race.karts[1]!;
   const smp = sampleAt(tr, 1000);
   a.pos = { x: smp.x, y: smp.y };
   a.sIdx = Math.round((1000 / tr.length) * tr.samples.length);
