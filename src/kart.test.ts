@@ -1,6 +1,6 @@
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
-import { stepKart } from "./kart.ts";
+import { stepKart, TUNE } from "./kart.ts";
 import { createRace } from "./race.ts";
 import { buildTrack } from "./track.ts";
 import type { Controls } from "./types.ts";
@@ -70,4 +70,16 @@ test("uncharged drift release grants no boost", () => {
   for (let i = 0; i < 24; i++) stepKart(k, DRIFT, tr, DT); // 0.2s — under threshold
   stepKart(k, { ...DRIFT, drift: false }, tr, DT);
   assert.equal(k.boostTime, 0);
+});
+
+test("a spin-out cancels drift charge without granting a mini-turbo", () => {
+  const k = makeKart(150);
+  for (let i = 0; i < 240; i++) stepKart(k, GAS, tr, DT);
+  const DRIFT: Controls = { throttle: 1, brake: 0, steer: 1, drift: true, use: false };
+  for (let i = 0; i < 180; i++) stepKart(k, DRIFT, tr, DT); // fully charged
+  assert.ok(k.driftTime >= TUNE.minBoostCharge, "precondition: drift charged");
+  k.spin = 1.1; // shelled mid-drift
+  stepKart(k, DRIFT, tr, DT);
+  assert.equal(k.boostTime, 0, "spin-out must not grant a mini-turbo");
+  assert.equal(k.driftDir, 0, "spin-out must cancel the drift");
 });

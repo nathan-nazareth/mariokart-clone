@@ -33,6 +33,9 @@ export function stepKart(k: Kart, c: Controls, tr: Track, dt: number, scale = 1)
   if (k.spin > 0) {
     k.spin = Math.max(0, k.spin - dt);
     k.speed *= Math.max(0, 1 - TUNE.spinDrag * dt);
+    // a spin-out cancels any drift charge without granting the mini-turbo
+    k.driftDir = 0;
+    k.driftTime = 0;
     c = NO_CONTROLS;
   }
   const boosting = k.boostTime > 0;
