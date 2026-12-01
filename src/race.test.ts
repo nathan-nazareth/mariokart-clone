@@ -143,3 +143,96 @@ test("finished karts rank ahead of unfinished ones", () => {
   stepRace(race, () => ({ throttle: 0, brake: 1, steer: 0, drift: false, use: false }), DT);
   assert.equal(karts[2]!.place, 1, "only finisher must lead");
 });
+
+const IDLE = () => ({ throttle: 0, brake: 0, steer: 0, drift: false, use: false });
+
+test("a shell hits a kart ahead and the thrower is immune", () => {
+  const race = createRace(tr, ROSTER);
+  const [a, b] = race.karts;
+  const smpA = sampleAt(tr, 2000);
+  const smpB = sampleAt(tr, 2200);
+  a.pos = { x: smpA.x, y: smpA.y };
+  a.sIdx = Math.round((2000 / tr.length) * tr.samples.length);
+  a.sPrev = smpA.s;
+  a.powerup = "shell";
+  a.ai.useIn = 0;
+  b.pos = { x: smpB.x, y: smpB.y };
+  b.sIdx = Math.round((1200 / tr.length) * tr.samples.length);
+  b.sPrev = smpB.s;
+  race.phase = "racing";
+  let hit = false;
+  for (let i = 0; i < 240; i++) {
+    stepRace(race, (k) => (k.id === 0 ? { throttle: 0, brake: 0, steer: 0, drift: false, use: true } : IDLE()), DT);
+    if (b.spin > 0) {
+      hit = true;
+      break;
+    }
+  }
+  assert.ok(hit, "shell never hit the kart ahead");
+  assert.equal(a.spin, 0, "the thrower must be immune to their own shell");
+});
+
+test("shells expire after their lifetime", () => {
+  const race = createRace(tr, ROSTER);
+  const a = race.karts[0]!;
+  const smpA = sampleAt(tr, 1000);
+  a.pos = { x: smpA.x, y: smpA.y };
+  a.sIdx = Math.round((1000 / tr.length) * tr.samples.length);
+  a.sPrev = smpA.s;
+  a.powerup = "shell";
+  a.ai.useIn = 0;
+  race.phase = "racing";
+  stepRace(race, () => ({ throttle: 0, brake: 0, steer: 0, drift: false, use: true }), DT);
+  assert.equal(race.shells.length, 1, "shell must be in flight");
+  for (let i = 0; i < 6.2 / DT; i++) stepRace(race, IDLE, DT);
+  assert.equal(race.shells.length, 0, "shell must expire");
+});
+
+test("a spent item box comes back after its respawn timer", () => {
+  const race = createRace(tr, ROSTER);
+  const k = race.karts[0]!;
+  const box = tr.boxes[0]!;
+  k.pos = { x: box.x, y: box.y };
+  k.sIdx = Math.round((box.s / tr.length) * tr.samples.length);
+  race.phase = "racing";
+  stepRace(race, IDLE, DT);
+  assert.ok(race.boxTimers[0]! > 0, "box must be on cooldown after pickup");
+  for (let i = 0; i < 5.2 / DT; i++) stepRace(race, IDLE, DT);
+  assert.equal(race.boxTimers[0]!, 0, "box must respawn");
+});
+
+test("a mushroom floors the speed even from a standstill", () => {
+  const race = createRace(tr, ROSTER);
+  const k = race.karts[0]!;
+  const smp = sampleAt(tr, 2000);
+  k.pos = { x: smp.x, y: smp.y };
+  k.sIdx = Math.round((2000 / tr.length) * tr.samples.length);
+  k.sPrev = smp.s;
+  k.powerup = "boost";
+  k.ai.useIn = 0;
+  race.phase = "racing";
+  stepRace(race, () => ({ throttle: 0, brake: 0, steer: 0, drift: false, use: true }), DT);
+  // usePowerup floors the speed, then one tick of coast drag applies
+  assert.ok(k.speed >= 230, `mushroom must floor speed near 240, got ${k.speed}`);
+  assert.ok(k.boostTime >= 1.3, `mushroom must grant the boost window, got ${k.boostTime}`);
+});
+
+test("an airborne kart clears a grounded one, then landing crashes", () => {
+  const race = createRace(tr, ROSTER);
+  const [a, b] = race.karts;
+  const smp = sampleAt(tr, 1000);
+  a.pos = { x: smp.x, y: smp.y };
+  a.sIdx = Math.round((1000 / tr.length) * tr.samples.length);
+  a.sPrev = smp.s;
+  b.pos = { x: smp.x + 5, y: smp.y };
+  b.sIdx = a.sIdx;
+  b.sPrev = smp.s;
+  race.phase = "racing";
+  b.z = 50;
+  stepRace(race, IDLE, DT);
+  assert.equal(a.spin, 0, "airborne kart must not crash into the grounded one");
+  b.z = 0;
+  b.vz = 0;
+  stepRace(race, IDLE, DT);
+  assert.ok(a.spin > 0 && b.spin > 0, "landing on top of another kart must crash both");
+});
