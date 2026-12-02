@@ -15,7 +15,7 @@ function makeRandom(seed: number): () => number {
   };
 }
 
-for (const seed of [42, 1337, 90210]) {
+for (const seed of [42, 1337, 90210, 7, 55555]) {
   test(`random driving for 30s (seed ${seed}) stays finite and inside the walls`, () => {
     const race = createRace(tr, ROSTER);
     const rnd = makeRandom(seed);
