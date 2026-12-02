@@ -3,7 +3,6 @@ import { createAudio } from "./audio.ts";
 import { initInput } from "./input.ts";
 import { createRace, ROSTER, stepRace, type Race } from "./race.ts";
 import { createRenderState, drawFrame, drawTitle, resetRender } from "./render.ts";
-import { resetCaches } from "./render/cache.ts";
 import { buildTrack } from "./track.ts";
 import { NO_CONTROLS, type Controls, type Kart } from "./types.ts";
 
@@ -44,8 +43,7 @@ window.addEventListener("resize", () => {
   titleNeedsDraw = true; // resizing the canvas buffer wipes it
 });
 canvas.addEventListener("contextrestored", () => {
-  resetCaches(); // cached patterns belong to the dead context
-  titleNeedsDraw = true;
+  titleNeedsDraw = true; // the canvas buffer belongs to the dead context
 });
 resize();
 

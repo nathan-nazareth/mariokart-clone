@@ -1,12 +1,12 @@
 import { drawKartTopDown, kartShape } from "./render/art.ts";
-import { cacheFor, type TrackCache } from "./render/cache.ts";
+import { cacheFor } from "./render/cache.ts";
 import { drawHud } from "./render/hud.ts";
 import { TUNE } from "./kart.ts";
 import type { Race } from "./race.ts";
 import { sampleAt, SAMPLE_STEP, type Track } from "./track.ts";
 import { wrapAngle, type Kart } from "./types.ts";
 
-export type Particle = { x: number; y: number; vx: number; vy: number; age: number; life: number; size: number; color: string };
+export type Particle = { x: number; y: number; vx: number; vy: number; age: number; life: number; color: string };
 
 export type RenderState = {
   particles: Particle[];
@@ -29,11 +29,11 @@ export function resetRender(rs: RenderState, race: Race): void {
   rs.cam.yaw = p.angle;
 }
 
-type Projected = { x: number; y: number; depth: number; lateral: number };
+type Projected = { x: number; y: number; depth: number };
 
 export function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, race: Race, rs: RenderState, dt: number): void {
   const tr = race.track;
-  const cache = cacheFor(ctx, tr);
+  const cache = cacheFor(tr);
   const player = race.karts[0]!;
 
   // camera trails the kart, chasing its movement direction (shows the drift pose)
@@ -56,8 +56,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, r
     const ry = py - cam.y;
     const depth = rx * cos + ry * sin;
     if (depth < 12) return null;
-    const lateral = rx * -sin + ry * cos;
-    return { x: w / 2 + (lateral * focal) / depth, y: horizonY + (CAM.height * focal) / depth, depth, lateral };
+    return { x: w / 2 + ((rx * -sin + ry * cos) * focal) / depth, y: horizonY + (CAM.height * focal) / depth, depth };
   };
 
   // sky and grass
@@ -218,9 +217,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, r
   for (const k of race.karts) {
     const rearX = k.pos.x - Math.cos(k.angle) * 20;
     const rearY = k.pos.y - Math.sin(k.angle) * 20;
-    if (k.driftDir !== 0 && Math.abs(k.speed) > 120) spawn(rs, rearX, rearY, "rgba(200,200,205,0.8)", 0.5, 6, 60);
-    if (k.boostTime > 0) spawn(rs, rearX, rearY, Math.random() < 0.5 ? "#ff9d2e" : "#ffd23e", 0.25, 7, 30);
-    if (k.offRoad && Math.abs(k.speed) > 140) spawn(rs, rearX, rearY, "rgba(150,110,70,0.7)", 0.45, 6, 50);
+    if (k.driftDir !== 0 && Math.abs(k.speed) > 120) spawn(rs, rearX, rearY, "rgba(200,200,205,0.8)", 0.5, 60);
+    if (k.boostTime > 0) spawn(rs, rearX, rearY, Math.random() < 0.5 ? "#ff9d2e" : "#ffd23e", 0.25, 30);
+    if (k.offRoad && Math.abs(k.speed) > 140) spawn(rs, rearX, rearY, "rgba(150,110,70,0.7)", 0.45, 50);
   }
   for (let i = rs.particles.length - 1; i >= 0; i--) {
     const p = rs.particles[i]!;
@@ -267,9 +266,9 @@ export function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, r
   drawHud(ctx, w, h, race, cache);
 }
 
-function spawn(rs: RenderState, x: number, y: number, color: string, life: number, size: number, spread: number): void {
+function spawn(rs: RenderState, x: number, y: number, color: string, life: number, spread: number): void {
   if (rs.particles.length > 350) rs.particles.shift();
-  rs.particles.push({ x, y, vx: (Math.random() - 0.5) * spread, vy: (Math.random() - 0.5) * spread, age: 0, life, size, color });
+  rs.particles.push({ x, y, vx: (Math.random() - 0.5) * spread, vy: (Math.random() - 0.5) * spread, age: 0, life, color });
 }
 
 export function drawTitle(ctx: CanvasRenderingContext2D, w: number, h: number, race: Race): void {
@@ -284,7 +283,7 @@ export function drawTitle(ctx: CanvasRenderingContext2D, w: number, h: number, r
   ctx.translate(w / 2, h / 2);
   ctx.scale(zoom, zoom);
   ctx.translate(-cx, -cy);
-  const cache: TrackCache = cacheFor(ctx, tr);
+  const cache = cacheFor(tr);
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
   ctx.lineWidth = tr.roadHalf * 2 + 18;

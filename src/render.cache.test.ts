@@ -2,46 +2,18 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { buildTrack } from "./track.ts";
 
-// headless canvas stubs (same approach as render.frame.test.ts): the proxies
-// record every context call instead of painting
+// headless stub: Path2D is a DOM API cacheFor needs at cache-build time
 (globalThis as Record<string, unknown>).Path2D ??= class {
   moveTo() {}
   lineTo() {}
   closePath() {}
 };
 
-function stubCtx2d() {
-  const calls: string[] = [];
-  const gradient = { addColorStop() {} };
-  const target: Record<PropertyKey, unknown> = {};
-  const proxy = new Proxy(target, {
-    get(t, prop) {
-      if (prop in t) return t[prop];
-      return (...args: unknown[]) => {
-        void args;
-        calls.push(String(prop));
-        if (prop === "createLinearGradient" || prop === "createPattern") return gradient;
-        return undefined;
-      };
-    },
-    set(t, prop, value) {
-      t[prop] = value;
-      return true;
-    },
-  });
-  return { ctx: proxy, calls, target };
-}
-
-(globalThis as Record<string, unknown>).document ??= {
-  createElement: () => ({ width: 160, height: 160, getContext: () => stubCtx2d().ctx }),
-};
-
-const { cacheFor, resetCaches } = await import("./render/cache.ts");
+const { cacheFor } = await import("./render/cache.ts");
 
 test("minimap geometry fits the HUD panel and maps every sample into its box", () => {
   const tr = buildTrack();
-  const { ctx } = stubCtx2d();
-  const cache = cacheFor(ctx as unknown as CanvasRenderingContext2D, tr);
+  const cache = cacheFor(tr);
   const { box, pts, scale } = cache.minimap;
   assert.ok(box.w > 0 && box.h > 0, `minimap box must be non-empty, got ${box.w}x${box.h}`);
   assert.ok(scale > 0, "minimap scale must be positive");
@@ -54,14 +26,11 @@ test("minimap geometry fits the HUD panel and maps every sample into its box", (
   }
 });
 
-test("cacheFor reuses one cache object per track until resetCaches", () => {
+test("cacheFor returns one stable cache object per track", () => {
   const tr = buildTrack();
-  const { ctx } = stubCtx2d();
-  const a = cacheFor(ctx as unknown as CanvasRenderingContext2D, tr);
-  const b = cacheFor(ctx as unknown as CanvasRenderingContext2D, tr);
+  const a = cacheFor(tr);
+  const b = cacheFor(tr);
   assert.equal(a, b, "second call must return the cached object");
-  resetCaches();
-  const c = cacheFor(ctx as unknown as CanvasRenderingContext2D, tr);
-  assert.notEqual(c, a, "after resetCaches the cache must be rebuilt");
-  assert.equal(c.minimap.pts.length, a.minimap.pts.length, "rebuilt cache must cover every sample");
+  assert.equal(a.minimap.pts.length, tr.samples.length, "cache must cover every sample");
+  assert.notEqual(cacheFor(buildTrack()), a, "a different track gets its own cache");
 });

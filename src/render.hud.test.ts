@@ -38,7 +38,6 @@ function texts(calls: Call[]): string[] {
 
 const fakeCache: TrackCache = {
   road: {} as unknown as Path2D,
-  grass: {} as CanvasPattern,
   minimap: { pts: [[10, 10], [20, 20]], box: { x: 10, y: 10, w: 100, h: 100 }, scale: 0.05 },
 };
 

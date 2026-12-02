@@ -3,13 +3,15 @@ import { test } from "node:test";
 import { createRace, ROSTER, stepRace, type Race } from "./race.ts";
 import { buildTrack } from "./track.ts";
 
-// headless canvas stubs: Path2D and document are DOM APIs the renderer needs at
-// draw time; the proxies record every context call instead of painting
+// headless canvas stubs: Path2D is a DOM API the renderer needs at draw time;
+// the proxies record every context call instead of painting
 (globalThis as Record<string, unknown>).Path2D ??= class {
   moveTo() {}
   lineTo() {}
   closePath() {}
 };
+
+const { createRenderState, drawFrame, drawTitle, resetRender } = await import("./render.ts");
 
 function stubCtx2d() {
   const calls: string[] = [];
@@ -32,12 +34,6 @@ function stubCtx2d() {
   });
   return { ctx: proxy, calls, target };
 }
-
-(globalThis as Record<string, unknown>).document ??= {
-  createElement: () => ({ width: 160, height: 160, getContext: () => stubCtx2d().ctx }),
-};
-
-const { createRenderState, drawFrame, drawTitle, resetRender } = await import("./render.ts");
 
 const tr = buildTrack();
 const DT = 1 / 120;
@@ -108,7 +104,7 @@ test("drawFrame culls a shell behind the camera and flames a boosting player", (
   // and a live shell in front of the camera so the drawn-shell body runs
   race.shells.push({ s: tr.samples[(player.sIdx + 12) % tr.samples.length]!.s, lane: 0, speed: 430, life: 6, ownerId: 1 });
   player.boostTime = 1; // player boost-flame branch
-  rs.particles.push({ x: player.pos.x, y: player.pos.y, vx: 0, vy: 0, age: 9, life: 0.5, size: 6, color: "#fff" });
+  rs.particles.push({ x: player.pos.x, y: player.pos.y, vx: 0, vy: 0, age: 9, life: 0.5, color: "#fff" });
   const { ctx, calls, target } = stubCtx2d();
   drawFrame(ctx as unknown as CanvasRenderingContext2D, 1280, 800, race, rs, DT);
   assert.ok(rs.particles.every((p) => p.age < p.life), "expired particle must be spliced, not drawn");
