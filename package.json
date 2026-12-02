@@ -16,6 +16,9 @@
     "test:e2e": "playwright test",
     "deploy": "bun run build && wrangler deploy"
   },
+  "overrides": {
+    "ws": "^8.23.0"
+  },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@types/node": "^26.6.11",
