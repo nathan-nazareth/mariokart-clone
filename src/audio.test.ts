@@ -101,6 +101,37 @@ test("countdown beeps once per digit change", () => {
   assert.equal(afterSame, afterFirst, "same digit must not re-beep");
 });
 
+test("unlock is a safe no-op when the environment has no AudioContext", () => {
+  const saved = (globalThis as Record<string, unknown>).AudioContext;
+  delete (globalThis as Record<string, unknown>).AudioContext;
+  try {
+    const audio = createAudio();
+    audio.unlock();
+    const race = createRace(tr, ROSTER);
+    stepRace(race, GAS, DT);
+    audio.update(race, DT); // must not throw either
+  } finally {
+    (globalThis as Record<string, unknown>).AudioContext = saved;
+  }
+});
+
+test("the finish fanfare schedules its immediate and delayed notes", async () => {
+  const { ctx, calls } = stubAudioContext();
+  const audio = createAudio(ctx);
+  audio.unlock();
+  const race = createRace(tr, ROSTER);
+  race.phase = "racing";
+  audio.update(race, DT); // seed the previous state: no edges yet
+  const before = calls.filter((c) => c === "createOscillator").length;
+  race.phase = "playerFinished";
+  audio.update(race, DT);
+  const after = calls.filter((c) => c === "createOscillator").length;
+  assert.ok(after > before, "the finish edge must schedule a sound immediately");
+  await new Promise((r) => setTimeout(r, 400)); // the two delayed fanfare notes
+  const final = calls.filter((c) => c === "createOscillator").length;
+  assert.ok(final >= after + 2, `fanfare must schedule its delayed notes (${after} -> ${final})`);
+});
+
 test("mute toggles and reports its state", () => {
   const { ctx } = stubAudioContext();
   const audio = createAudio(ctx);

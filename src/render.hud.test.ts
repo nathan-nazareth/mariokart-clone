@@ -50,6 +50,28 @@ test("countdown HUD draws the clamped digits", () => {
   assert.ok(texts(calls).includes("3"), `expected the digit 3, drew: ${texts(calls).join(",")}`);
 });
 
+test("the GO! banner shows only during the first second of racing", () => {
+  const race = createRace(tr, ROSTER);
+  race.phase = "racing";
+  race.time = 0.5;
+  const { ctx, calls } = stubCtx();
+  drawHud(ctx, 1280, 800, race, fakeCache);
+  assert.ok(texts(calls).includes("GO!"), "GO! banner must draw in the first second");
+  race.time = 2;
+  const late = stubCtx();
+  drawHud(late.ctx, 1280, 800, race, fakeCache);
+  assert.ok(!texts(late.calls).includes("GO!"), "GO! banner must vanish after one second");
+});
+
+test("the FINISH! banner draws while the player-finish banner is up", () => {
+  const race = createRace(tr, ROSTER);
+  race.phase = "playerFinished";
+  race.clock = 2;
+  const { ctx, calls } = stubCtx();
+  drawHud(ctx, 1280, 800, race, fakeCache);
+  assert.ok(texts(calls).includes("FINISH!"), "FINISH! banner must draw during playerFinished");
+});
+
 test("racing HUD draws lap count, timer and an empty-powerup hint", () => {
   const race = createRace(tr, ROSTER);
   race.phase = "racing";
