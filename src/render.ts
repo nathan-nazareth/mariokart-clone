@@ -312,11 +312,10 @@ export function drawTitle(ctx: CanvasRenderingContext2D, w: number, h: number, r
   ctx.fillStyle = "#ffd23e";
   ctx.fillText("SUPER KART", w / 2, h * 0.3);
 
-  if (Math.floor(performance.now() / 600) % 2 === 0) {
-    ctx.font = "800 30px system-ui, sans-serif";
-    ctx.fillStyle = "#fff";
-    ctx.fillText("PRESS ENTER TO RACE", w / 2, h * 0.55);
-  }
+  // the title repaints only when its buffer is wiped, so this prompt is static
+  ctx.font = "800 30px system-ui, sans-serif";
+  ctx.fillStyle = "#fff";
+  ctx.fillText("PRESS ENTER TO RACE", w / 2, h * 0.55);
 
   ctx.font = "600 20px system-ui, sans-serif";
   ctx.fillStyle = "rgba(255,255,255,0.8)";
