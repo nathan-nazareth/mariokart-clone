@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test",
+    "test:coverage": "node --experimental-strip-types --experimental-test-coverage --test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "verify": "bun run lint && bun run typecheck && bun run build && bun run test",
