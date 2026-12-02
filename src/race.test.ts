@@ -130,6 +130,21 @@ test("karts that touch crash and spin", () => {
   assert.ok(b.spin > 0, "crashed kart should spin");
 });
 
+test("two karts at the exact same point crash without a NaN push direction", () => {
+  const race = createRace(tr, ROSTER);
+  const a = race.karts[0]!;
+  const b = race.karts[1]!;
+  const smp = sampleAt(tr, 0);
+  a.pos = { x: smp.x, y: smp.y };
+  b.pos = { x: smp.x, y: smp.y }; // degenerate: distance 0, normal falls back to +x
+  race.phase = "racing";
+  stepRace(race, () => ({ throttle: 0, brake: 0, steer: 0, drift: false, use: false }), DT);
+  for (const k of [a, b]) {
+    assert.ok(Number.isFinite(k.pos.x + k.pos.y), "overlap push must stay finite");
+    assert.ok(k.spin > 0, "overlapping karts must still crash");
+  }
+});
+
 test("finished karts rank ahead of unfinished ones", () => {
   const race = createRace(tr, ROSTER);
   const karts: Kart[] = race.karts;
