@@ -16,7 +16,7 @@ src/
   kart.ts      TUNE tuning table + stepKart: longitudinal physics, drift state
                machine with mini-turbo, grass cap, wall clamp + bump cooldown,
                ramp launch and z/vz gravity, spin-out drag
-  ai.ts        driveAi: look-ahead steering with per-driver wobble, corner
+  ai.ts        aiControls: look-ahead steering with per-driver wobble, corner
                braking, drift attempts, stuck detection → reverse recovery
   race.ts      ROSTER + createRace + stepRace: phase machine (countdown → racing
                → playerFinished → results), continuous arc-length lap counting,
@@ -24,7 +24,8 @@ src/
                kart-vs-kart crashes
   render.ts    camera, perspective projection, and the layered paint order
   render/
-    cache.ts   per-Track cached Path2D, grass pattern, minimap projection
+    cache.ts   per-Track cached Path2D + minimap projection (context-free:
+               Path2D holds pure geometry, so the cache survives context loss)
     art.ts     kart sprite (top-down + billboard variants)
     hud.ts     position/lap/time, powerup slot, minimap, banners, results table
   main.ts      bootstrap + fixed-timestep loop (120 Hz sim, rAF paint)
@@ -62,9 +63,10 @@ src/
 - Tests auto-discover `*.test.ts` (node's runner), including
   `scripts/serve-dist.test.ts` for the static-server path containment.
 - `node scripts/shot.mjs` captures headless-Chrome screenshots of the title and
-  an attract-mode race; `node scripts/verify-shot.mjs <title.png> <race.png>`
+  an attract-mode race (isolated temp profile, CHROME_BIN overrides discovery);
+  `node scripts/verify-shot.mjs <title.png> <race.png>`
   asserts the renderer produced a real scene (color histograms). Use both
   before and after any renderer change.
-- `bun run test:e2e` (optional, local only) runs Playwright against the dev
+- `bun run test:e2e` runs Playwright against the dev
   server in the system Chrome: boot, race start, attract mode, and a
-  console-error watch. Not part of CI or `verify`.
+  console-error watch. CI runs it on ubuntu runners; `bun run verify` stays browser-free.

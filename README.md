@@ -63,7 +63,7 @@ Useful when touching the renderer: capture before and after, then compare.
 bun run test:e2e    # Playwright drives the system Chrome: boot, race start, attract mode, console-error watch
 ```
 
-Requires Chrome installed. Not part of CI or `bun run verify`.
+Requires Chrome installed. CI runs the suite on ubuntu runners (system chrome); `bun run verify` stays browser-free.
 
 ## Roadmap
 
@@ -73,5 +73,5 @@ Planned upgrades (the reason this repo exists):
 - [ ] Coins and a points/spend system
 - [ ] More tracks and character stats
 - [ ] Time trials and ghost replays
-- [ ] Engine audio
+- [x] Engine audio
 - [ ] Gamepad support
