@@ -2,7 +2,8 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import { aiControls } from "./ai.ts";
 import { createRace, ROSTER, stepRace } from "./race.ts";
-import { buildTrack } from "./track.ts";
+import { buildTrack, SAMPLE_STEP } from "./track.ts";
+import { wrapAngle } from "./types.ts";
 
 const tr = buildTrack();
 const DT = 1 / 120;
@@ -40,6 +41,22 @@ test("a stalled AI reverses out and then drives forward again", () => {
   // the reverse window is 0.9s, then the AI must drive forward again
   for (let i = 0; i < Math.ceil(1.0 / DT); i++) c = aiControls(k, tr, DT);
   assert.ok(c && c.throttle > 0, "AI must resume forward driving after the reverse window");
+});
+
+test("a fast AI facing far off its target line brakes for the corner", () => {
+  const { k } = aiKart();
+  k.speed = 280;
+  k.pos.x = tr.samples[300]!.x;
+  k.pos.y = tr.samples[300]!.y;
+  k.sIdx = 300;
+  // point the kart 1.4 rad away from its lookahead target so the steering error
+  // clears the 0.9 rad brake threshold
+  const lookPx = 60 + 280 * 0.3;
+  const look = tr.samples[(300 + Math.round(lookPx / SAMPLE_STEP)) % tr.samples.length]!;
+  k.angle = wrapAngle(Math.atan2(look.y - k.pos.y, look.x - k.pos.x) + 1.4);
+  const c = aiControls(k, tr, DT);
+  assert.equal(c.brake, 1, "large error at speed must brake");
+  assert.equal(c.throttle, 0.15, "braking AI must not floor the throttle");
 });
 
 test("an AI spends its powerup on its own once the use timer elapses", () => {
