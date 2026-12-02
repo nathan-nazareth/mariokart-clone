@@ -23,3 +23,13 @@ jobs:
       # build before test: the static-server integration test serves dist/
       - run: bun run build
       - run: bun run test
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      # ubuntu runners ship google-chrome-stable, which channel:"chrome" drives;
+      # the spec boots the game and fails on any console error
+      - run: bun run test:e2e
