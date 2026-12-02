@@ -110,3 +110,19 @@ test("mute toggles and reports its state", () => {
   assert.equal(audio.isMuted(), true);
   assert.equal(audio.toggleMute(), false);
 });
+
+test("unlock survives a rejected resume without an unhandled rejection", async () => {
+  const { ctx } = stubAudioContext();
+  (ctx as unknown as { resume: () => Promise<void> }).resume = () => Promise.reject(new Error("interrupted"));
+  const audio = createAudio(ctx);
+  audio.unlock();
+  // an unhandled rejection here fails the whole node --test run
+  await new Promise((r) => setImmediate(r));
+});
+
+test("unlock swallows a broken context instead of throwing", () => {
+  const broken = {} as unknown as AudioContext; // no AudioContext methods at all
+  const audio = createAudio(broken);
+  audio.unlock(); // must not throw
+  assert.equal(audio.isMuted(), false);
+});

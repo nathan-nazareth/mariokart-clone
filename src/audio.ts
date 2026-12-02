@@ -98,8 +98,13 @@ export function createAudio(ctxIn?: AudioContext): AudioEngine {
 
   return {
     unlock() {
-      if (!ensure()) return;
-      void ctx!.resume();
+      try {
+        if (!ensure()) return;
+        // resume() rejects in suspended/edge states; the next gesture retries
+        ctx!.resume().catch(() => {});
+      } catch {
+        // audio is optional: never let a broken context break the game
+      }
     },
 
     update(race, dt) {
