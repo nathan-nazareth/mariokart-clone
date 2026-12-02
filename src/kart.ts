@@ -1,5 +1,5 @@
 import { nearest, type Track } from "./track.ts";
-import { NO_CONTROLS, type Controls, type Kart } from "./types.ts";
+import { NO_CONTROLS, clamp, type Controls, type Kart } from "./types.ts";
 
 export const TUNE = {
   maxSpeed: 340, // px/s
@@ -24,10 +24,6 @@ export const TUNE = {
   gravity: 1500, // px/s^2, jump fall
   rampLaunch: 520, // px/s vertical speed off a ramp
 } as const;
-
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.min(hi, Math.max(lo, v));
-}
 
 export function stepKart(k: Kart, c: Controls, tr: Track, dt: number, scale = 1): void {
   if (k.spin > 0) {

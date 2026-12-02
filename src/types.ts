@@ -67,6 +67,11 @@ export type Kart = {
 
 export const NO_CONTROLS: Controls = { throttle: 0, brake: 0, steer: 0, drift: false, use: false };
 
+/** Clamp v into [lo, hi]. */
+export function clamp(v: number, lo: number, hi: number): number {
+  return Math.min(hi, Math.max(lo, v));
+}
+
 /** Wrap an angle into [-PI, PI]. */
 export function wrapAngle(a: number): number {
   a = (a + Math.PI) % (2 * Math.PI);
