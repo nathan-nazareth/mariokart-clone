@@ -71,7 +71,7 @@ export function drawFrame(ctx: CanvasRenderingContext2D, w: number, h: number, r
   // road: quads from far to near, curbs included
   const count = tr.samples.length;
   const anchor = player.sIdx;
-  const idxOf = (i: number) => (((i % count) + count) % count) as number;
+  const idxOf = (i: number) => ((i % count) + count) % count;
   const quad = (a: Projected, b: Projected, c: Projected, d: Projected, color: string) => {
     ctx.fillStyle = color;
     ctx.beginPath();
